@@ -13,9 +13,10 @@ import {
   PARKING_CATEGORIES,
   PARKING_CATEGORY_OPTIONS,
   CHARGER_TYPES,
-  SUGGESTED_PARKING_RATE,
   getChargerTypeMeta,
 } from '../utils/parkingCategories'
+import VehicleSlotsFields from '../components/VehicleSlotsFields'
+import { VEHICLE_MODE, buildVehiclesPayload } from '../utils/vehicleTypes'
 
 delete L.Icon.Default.prototype._getIconUrl
 L.Icon.Default.mergeOptions({
@@ -55,10 +56,13 @@ function CreateParkingSlotPage() {
 
   const [locationName, setLocationName] = useState('')
   const [parkingCategory, setParkingCategory] = useState(PARKING_CATEGORIES.REGULAR)
-  const [price, setPrice] = useState('')
+  const [vehicleMode, setVehicleMode] = useState(VEHICLE_MODE.BOTH)
+  const [twoTotal, setTwoTotal] = useState('')
+  const [twoPrice, setTwoPrice] = useState('')
+  const [fourTotal, setFourTotal] = useState('')
+  const [fourPrice, setFourPrice] = useState('')
   const [evChargerType, setEvChargerType] = useState('')
   const [evHourlyRate, setEvHourlyRate] = useState('')
-  const [slots, setSlots] = useState('')
   const [availability, setAvailability] = useState(DEFAULT_AVAILABILITY)
   const [errors, setErrors] = useState({})
   const [geoMessage, setGeoMessage] = useState(null)
@@ -178,8 +182,16 @@ function CreateParkingSlotPage() {
     if (stepNum === 1) {
       if (!locationName.trim()) newErrors.locationName = 'Location name is required'
     } else if (stepNum === 2) {
-      if (!price || parseFloat(price) <= 0) newErrors.price = 'Price must be greater than 0'
-      if (!slots || parseInt(slots, 10) <= 0) newErrors.slots = 'Number of slots must be greater than 0'
+      const needTwo = vehicleMode === VEHICLE_MODE.BOTH || vehicleMode === VEHICLE_MODE.TWO_WHEELER
+      const needFour = vehicleMode === VEHICLE_MODE.BOTH || vehicleMode === VEHICLE_MODE.FOUR_WHEELER
+      if (needTwo) {
+        if (!twoTotal || parseInt(twoTotal, 10) <= 0) newErrors.twoTotal = 'Enter 2W slots (> 0)'
+        if (!twoPrice || parseFloat(twoPrice) <= 0) newErrors.twoPrice = 'Enter 2W rate (> 0)'
+      }
+      if (needFour) {
+        if (!fourTotal || parseInt(fourTotal, 10) <= 0) newErrors.fourTotal = 'Enter 4W slots (> 0)'
+        if (!fourPrice || parseFloat(fourPrice) <= 0) newErrors.fourPrice = 'Enter 4W rate (> 0)'
+      }
       if (isEv) {
         if (!evChargerType) newErrors.evChargerType = 'Please select a charger / socket type'
         if (!evHourlyRate || parseFloat(evHourlyRate) <= 0) newErrors.evHourlyRate = 'EV charging rate must be greater than 0'
@@ -222,6 +234,11 @@ function CreateParkingSlotPage() {
     const isEv = parkingCategory === PARKING_CATEGORIES.EV_CHARGING
     const chargerMeta = isEv ? getChargerTypeMeta(evChargerType) : null
     const evRate = isEv ? parseFloat(evHourlyRate) : null
+    const { vehicles, totalSlots, price } = buildVehiclesPayload({
+      mode: vehicleMode,
+      twoWheeler: { total: twoTotal, pricePerHour: twoPrice },
+      fourWheeler: { total: fourTotal, pricePerHour: fourPrice },
+    })
 
     const result = await createParkingSlot({
       locationName: locationName.trim(),
@@ -229,9 +246,10 @@ function CreateParkingSlotPage() {
       evCharging: isEv
         ? { chargerType: evChargerType, kW: chargerMeta?.kW ?? null, hourlyRate: evRate }
         : null,
-      price: parseFloat(price),
+      price,
+      vehicles,
       photos,
-      totalSlots: parseInt(slots, 10),
+      totalSlots,
       availability: buildAvailability(availability),
       ownerId: currentUser?.id,
       coordinates,
@@ -401,35 +419,41 @@ function CreateParkingSlotPage() {
 
             {step === 2 && (
               <>
-                <div>
-                  <label className="block text-sm font-semibold text-slate-800 mb-2">
-                    Price per hour (₹) <span className="text-red-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-medium">₹</span>
-                    <input
-                      type="number"
-                      value={price}
-                      onChange={(e) => {
-                        setPrice(e.target.value)
-                        setErrors((prev) => ({ ...prev, price: '' }))
-                      }}
-                      placeholder="e.g. 30.00"
-                      step="0.01"
-                      min="0"
-                      className={`w-full pl-9 pr-14 py-3 bg-white border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-sm text-slate-800 ${
-                        errors.price ? 'border-red-300 ring-1 ring-red-200' : 'border-slate-300'
-                      }`}
-                    />
-                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-medium">/hr</span>
-                  </div>
-                  {!errors.price && (
-                    <p className="mt-1.5 text-xs text-blue-700">
-                      Suggested: <span className="font-semibold">₹{SUGGESTED_PARKING_RATE}/hr</span>
-                    </p>
-                  )}
-                  {errors.price && <p className="mt-1.5 text-xs text-red-600 font-medium">{errors.price}</p>}
-                </div>
+                <VehicleSlotsFields
+                  mode={vehicleMode}
+                  onModeChange={(nextMode) => {
+                    setVehicleMode(nextMode)
+                    setErrors((prev) => ({
+                      ...prev,
+                      twoTotal: '',
+                      twoPrice: '',
+                      fourTotal: '',
+                      fourPrice: '',
+                    }))
+                  }}
+                  twoTotal={twoTotal}
+                  twoPrice={twoPrice}
+                  onTwoTotalChange={(val) => {
+                    setTwoTotal(val)
+                    setErrors((prev) => ({ ...prev, twoTotal: '' }))
+                  }}
+                  onTwoPriceChange={(val) => {
+                    setTwoPrice(val)
+                    setErrors((prev) => ({ ...prev, twoPrice: '' }))
+                  }}
+                  fourTotal={fourTotal}
+                  fourPrice={fourPrice}
+                  onFourTotalChange={(val) => {
+                    setFourTotal(val)
+                    setErrors((prev) => ({ ...prev, fourTotal: '' }))
+                  }}
+                  onFourPriceChange={(val) => {
+                    setFourPrice(val)
+                    setErrors((prev) => ({ ...prev, fourPrice: '' }))
+                  }}
+                  errors={errors}
+                  idPrefix="create"
+                />
 
                 {parkingCategory === PARKING_CATEGORIES.EV_CHARGING && (
                   <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 sm:p-5 space-y-4">
@@ -505,26 +529,6 @@ function CreateParkingSlotPage() {
                     </div>
                   </div>
                 )}
-
-                <div>
-                  <label className="block text-sm font-semibold text-slate-800 mb-2">
-                    Number of Slots <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    value={slots}
-                    onChange={(e) => {
-                      setSlots(e.target.value)
-                      setErrors((prev) => ({ ...prev, slots: '' }))
-                    }}
-                    placeholder="e.g. 3"
-                    min="1"
-                    className={`w-full px-4 py-3 bg-white border rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm text-slate-800 ${
-                      errors.slots ? 'border-red-300 ring-1 ring-red-200' : 'border-slate-300'
-                    }`}
-                  />
-                  {errors.slots && <p className="mt-1.5 text-xs text-red-600 font-medium">{errors.slots}</p>}
-                </div>
               </>
             )}
 

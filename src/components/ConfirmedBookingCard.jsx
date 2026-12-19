@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useStore, BookingStatus } from '../store/useStore'
 import CancelConfirmationModal from './CancelConfirmationModal'
 import ParkingCategoryBadge from './ParkingCategoryBadge'
+import VehicleTypeBadge from './VehicleTypeBadge'
 import { userDatabase } from '../utils/userDatabase'
 import { bookingSlotCount } from '../utils/bookingGrouper'
 import { PAYMENT_LABELS, formatDuration, formatTime, prettyVehicle } from '../utils/formatters'
@@ -127,9 +128,12 @@ function ConfirmedBookingCard({ bookings, onVerified }) {
             key={b.id}
             className={idx > 0 ? 'border-t border-slate-200 pt-5 mt-2 space-y-4' : 'space-y-4'}
           >
-            <p className="text-xs text-slate-500">
-              {bookings.length > 1 ? `Booking ${idx + 1} of ${bookings.length} · ` : ''}Confirmed at {formatTime(b.confirmedAt)}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-slate-500">
+                {bookings.length > 1 ? `Booking ${idx + 1} of ${bookings.length} · ` : ''}Confirmed at {formatTime(b.confirmedAt)}
+              </p>
+              {b.vehicleType && <VehicleTypeBadge vehicleType={b.vehicleType} showFull />}
+            </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl border border-slate-200 bg-white p-3.5 text-sm">
               <div>

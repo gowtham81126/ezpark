@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useStore, BookingStatus } from '../store/useStore'
 import RatingForm from '../components/RatingForm'
 import InvoiceScreen from '../components/InvoiceScreen'
+import VehicleTypeBadge from '../components/VehicleTypeBadge'
 import { groupBookings } from '../utils/bookingGrouper'
 import { userDatabase } from '../utils/userDatabase'
 import { calculatePaymentBreakdown } from '../utils/paymentCalculator'
@@ -109,13 +110,16 @@ function OwnerBookingHistoryPage() {
               Driver: {driverName(b.driverId)} · {formatDateTime(b.confirmedAt || b.requestedAt)}
             </p>
           </div>
-          <span
-            className={`self-start sm:self-auto text-xs px-3 py-1 rounded-full font-semibold border ${
-              STATUS_BADGE[b.status] || 'bg-slate-100 text-slate-700 border-slate-200'
-            }`}
-          >
-            {b.status.replace(/_/g, ' ')}
-          </span>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            {b.vehicleType && <VehicleTypeBadge vehicleType={b.vehicleType} />}
+            <span
+              className={`text-xs px-3 py-1 rounded-full font-semibold border ${
+                STATUS_BADGE[b.status] || 'bg-slate-100 text-slate-700 border-slate-200'
+              }`}
+            >
+              {b.status.replace(/_/g, ' ')}
+            </span>
+          </div>
         </div>
 
         {b.status === BookingStatus.COMPLETED && (

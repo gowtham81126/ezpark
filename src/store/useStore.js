@@ -7,6 +7,14 @@ import { calculatePaymentBreakdown, formatPaymentAmount } from '../utils/payment
 import { calculateOvertimeRates } from '../utils/overstayCalculator'
 import { userDatabase } from '../utils/userDatabase'
 import { PARKING_CATEGORIES, getParkingCategory, resolveEffectiveHourlyRate } from '../utils/parkingCategories'
+import {
+  VEHICLE_TYPES,
+  getSlotAvailableCapacity,
+  getSlotTotalCapacity,
+  getSupportedVehicleTypes,
+  getVehicleConfig,
+  hasVehicleSplit,
+} from '../utils/vehicleTypes'
 
 const NOTIFICATIONS_STORAGE_KEY = 'parkeasy_notifications'
 const MAX_NOTIFICATIONS = 100
@@ -479,7 +487,17 @@ const useStore = create((set, get) => ({
     })),
 
   // ── Booking actions ──────────────────────────────────────────
-  createBooking: async ({ driverId, ownerId, slotId, durationMinutes = 60, driverLocation = null, slotCount = 1, vehicleNumber = null, paymentMethod = 'upi' }) => {
+  createBooking: async ({
+    driverId,
+    ownerId,
+    slotId,
+    durationMinutes = 60,
+    driverLocation = null,
+    slotCount = 1,
+    vehicleNumber = null,
+    paymentMethod = 'upi',
+    vehicleType = null,
+  }) => {
     const { addSystemLog, parkingSlots } = get()
     const count = Math.max(1, Math.floor(slotCount) || 1)
 
@@ -501,12 +519,20 @@ const useStore = create((set, get) => ({
       return null
     }
 
-    if (slot.availableSlots < count) {
-      console.error(`[Store] ❌ Only ${slot.availableSlots} slots available for slot ${slotId}, requested ${count}`)
+    const supportedTypes = getSupportedVehicleTypes(slot)
+    const resolvedVehicleType =
+      vehicleType ||
+      supportedTypes.find((t) => getVehicleConfig(slot, t).available >= count) ||
+      supportedTypes[0] ||
+      VEHICLE_TYPES.FOUR_WHEELER
+
+    const typeConfig = getVehicleConfig(slot, resolvedVehicleType)
+    if (!typeConfig.enabled || typeConfig.available < count) {
+      console.error(`[Store] ❌ Only ${typeConfig.available} ${resolvedVehicleType} slots available for slot ${slotId}, requested ${count}`)
       addSystemLog({
         type: 'error',
-        message: `Booking failed: Only ${slot.availableSlots} slots available for ${slot.name}`,
-        details: { slotId, availableSlots: slot.availableSlots, requested: count }
+        message: `Booking failed: Only ${typeConfig.available} slots available for ${slot.name}`,
+        details: { slotId, vehicleType: resolvedVehicleType, availableSlots: typeConfig.available, requested: count }
       })
       return null
     }
@@ -519,6 +545,8 @@ const useStore = create((set, get) => ({
     const bookingWithCategory = {
       ...booking,
       parkingCategory: getParkingCategory(slot),
+      vehicleType: resolvedVehicleType,
+      parkingHourlyRate: typeConfig.pricePerHour,
       vehicleNumber,
       paymentMethod,
     }
@@ -537,27 +565,30 @@ const useStore = create((set, get) => ({
 
     set((state) => ({ bookings: [...state.bookings, apiResult.booking] }))
 
-    // Decrease availableSlots since booking is now CONFIRMED immediately
-    const slotUpdateResult = updateSlotAvailability(slot, -count)
+    // Decrease matching vehicle type availability (and aggregate availableSlots)
+    const slotUpdateResult = updateSlotAvailability(slot, -count, resolvedVehicleType)
     if (slotUpdateResult.success) {
       const updatedSlots = parkingSlots.map((s) => s.id === slotId ? slotUpdateResult.slot : s)
       set({ parkingSlots: updatedSlots })
 
       // Persist slot availability to localStorage
-      await userDatabase.updateParkingSlot(slotId, { availableSlots: slotUpdateResult.slot.availableSlots })
+      await userDatabase.updateParkingSlot(slotId, {
+        availableSlots: slotUpdateResult.slot.availableSlots,
+        ...(slotUpdateResult.slot.vehicles ? { vehicles: slotUpdateResult.slot.vehicles } : {}),
+      })
       get().saveParkingSlotsToStorage()
 
       addSystemLog({
         type: 'action',
-        message: `Slot availability updated for ${slot.name}: ${slot.availableSlots} → ${slotUpdateResult.slot.availableSlots}`,
-        details: { slotId, change: -count, newAvailableSlots: slotUpdateResult.slot.availableSlots }
+        message: `Slot availability updated for ${slot.name} (${resolvedVehicleType}): ${slot.availableSlots} → ${slotUpdateResult.slot.availableSlots}`,
+        details: { slotId, vehicleType: resolvedVehicleType, change: -count, newAvailableSlots: slotUpdateResult.slot.availableSlots }
       })
     }
 
     addSystemLog({
       type: 'booking',
       message: `New booking created: ${booking.id}`,
-      details: { bookingId: booking.id, driverId, ownerId, slotId, durationMinutes, slotCount: count }
+      details: { bookingId: booking.id, driverId, ownerId, slotId, durationMinutes, slotCount: count, vehicleType: resolvedVehicleType }
     })
 
     return apiResult.booking
@@ -609,13 +640,16 @@ const useStore = create((set, get) => ({
       }
 
       if (slotChange !== 0) {
-        const slotUpdateResult = updateSlotAvailability(slot, slotChange)
+        const slotUpdateResult = updateSlotAvailability(slot, slotChange, bookings[idx].vehicleType || null)
         if (slotUpdateResult.success) {
           const updatedSlots = parkingSlots.map((s) => s.id === slotId ? slotUpdateResult.slot : s)
           set({ parkingSlots: updatedSlots })
 
           // Persist the slot availability update to localStorage
-          await userDatabase.updateParkingSlot(slotId, { availableSlots: slotUpdateResult.slot.availableSlots })
+          await userDatabase.updateParkingSlot(slotId, {
+            availableSlots: slotUpdateResult.slot.availableSlots,
+            ...(slotUpdateResult.slot.vehicles ? { vehicles: slotUpdateResult.slot.vehicles } : {}),
+          })
           get().saveParkingSlotsToStorage()
 
           addSystemLog({
@@ -1161,7 +1195,7 @@ const useStore = create((set, get) => ({
         const overstayMinutes = Math.ceil(overstayMilliseconds / (60 * 1000))
         
         // Get the slot to determine the effective hourly rate for dynamic overtime rate
-        const hourlyPrice = slot ? resolveEffectiveHourlyRate(slot) : 30 // Default to ₹30/hr
+        const hourlyPrice = slot ? resolveEffectiveHourlyRate(slot, booking.vehicleType) : 30 // Default to ₹30/hr
         const rates = calculateOvertimeRates(hourlyPrice)
         const newCharges = overstayMinutes * rates.overtime_rate_per_min
 
@@ -1349,7 +1383,7 @@ const useStore = create((set, get) => ({
     }
 
     // Enforce rule: location can only be removed when all slots are free
-    if (slot.availableSlots !== slot.totalSlots) {
+    if (getSlotAvailableCapacity(slot) !== getSlotTotalCapacity(slot)) {
       addSystemLog({
         type: 'warning',
         message: `Remove location blocked: ${slot.name} has occupied slots`,
@@ -1375,8 +1409,11 @@ const useStore = create((set, get) => ({
     return { success: true }
   },
 
-  createParkingSlot: async ({ locationName, parkingCategory = PARKING_CATEGORIES.REGULAR, evCharging = null, price, photos = [], totalSlots, availability, ownerId, coordinates }) => {
+  createParkingSlot: async ({ locationName, parkingCategory = PARKING_CATEGORIES.REGULAR, evCharging = null, price, photos = [], totalSlots, vehicles = null, availability, ownerId, coordinates }) => {
     const { parkingSlots, addSystemLog } = get()
+
+    const resolvedTotal = vehicles ? getSlotTotalCapacity({ vehicles }) : totalSlots
+    const resolvedAvailable = vehicles ? getSlotAvailableCapacity({ vehicles }) : totalSlots
 
     const slotData = {
       name: locationName,
@@ -1390,8 +1427,9 @@ const useStore = create((set, get) => ({
       type: 'open',
       parkingCategory,
       evCharging,
-      totalSlots,
-      availableSlots: totalSlots,
+      ...(vehicles ? { vehicles } : {}),
+      totalSlots: resolvedTotal,
+      availableSlots: resolvedAvailable,
       availability: availability || { type: '24/7', label: '24/7' },
       coordinates: coordinates || null,
     }
@@ -1407,12 +1445,12 @@ const useStore = create((set, get) => ({
       addSystemLog({
         type: 'action',
         message: `Created new parking location: ${locationName}`,
-        details: { locationName, parkingCategory, totalSlots, price, coordinates }
+        details: { locationName, parkingCategory, totalSlots: resolvedTotal, price, vehicles, coordinates }
       })
 
       get().addNotification({
         title: 'Space Listed',
-        message: `"${locationName}" is now live with ${totalSlots} slot${totalSlots === 1 ? '' : 's'} at ₹${price}/hr.`,
+        message: `"${locationName}" is now live with ${resolvedTotal} slot${resolvedTotal === 1 ? '' : 's'} from ₹${price}/hr.`,
         type: 'success',
         timestamp: new Date().toISOString(),
         forRole: 'owner',
@@ -1489,22 +1527,98 @@ const useStore = create((set, get) => ({
   },
 
   // Owner edits an existing listing
-  updateParkingSlotDetails: async (slotId, { name, price, totalSlots, availability, evHourlyRate }) => {
-    const { parkingSlots, addSystemLog } = get()
+  updateParkingSlotDetails: async (slotId, { name, price, totalSlots, vehicles = null, availability, evHourlyRate }) => {
+    const { parkingSlots, bookings, addSystemLog } = get()
     const slot = parkingSlots.find((s) => s.id === slotId)
     if (!slot) return { success: false, error: 'SLOT_NOT_FOUND', message: 'Space not found.' }
-    const occupied = slot.totalSlots - slot.availableSlots
-    if (totalSlots < occupied) {
-      return { success: false, error: 'BELOW_OCCUPIED', message: `${occupied} slot${occupied === 1 ? ' is' : 's are'} booked right now. Total slots cannot go below that.` }
-    }
+
     const fields = {
       name,
       address: slot.address === slot.name ? name : slot.address,
-      price,
-      totalSlots,
-      availableSlots: totalSlots - occupied,
       availability,
     }
+
+    if (vehicles) {
+      const twoReq = vehicles.two_wheeler
+      const fourReq = vehicles.four_wheeler
+      const newTwoTotal = twoReq ? Math.max(0, parseInt(twoReq.total, 10) || 0) : 0
+      const newFourTotal = fourReq ? Math.max(0, parseInt(fourReq.total, 10) || 0) : 0
+
+      let occ2W = 0
+      let occ4W = 0
+      let untypedOcc = 0
+
+      if (hasVehicleSplit(slot)) {
+        occ2W = Math.max(0, (slot.vehicles.two_wheeler?.total || 0) - (slot.vehicles.two_wheeler?.available || 0))
+        occ4W = Math.max(0, (slot.vehicles.four_wheeler?.total || 0) - (slot.vehicles.four_wheeler?.available || 0))
+      } else {
+        const totalOccupied = Math.max(0, (slot.totalSlots || 0) - (slot.availableSlots || 0))
+        const activeStatuses = [BookingStatus.CONFIRMED, BookingStatus.ACTIVE, BookingStatus.OVERSTAYING]
+        const activeForSlot = (bookings || []).filter((b) => b.slotId === slotId && activeStatuses.includes(b.status))
+        occ2W = activeForSlot
+          .filter((b) => b.vehicleType === VEHICLE_TYPES.TWO_WHEELER)
+          .reduce((sum, b) => sum + (b.slotCount || 1), 0)
+        occ4W = activeForSlot
+          .filter((b) => b.vehicleType === VEHICLE_TYPES.FOUR_WHEELER)
+          .reduce((sum, b) => sum + (b.slotCount || 1), 0)
+        untypedOcc = Math.max(0, totalOccupied - occ2W - occ4W)
+      }
+
+      if (occ2W > 0 && newTwoTotal < occ2W) {
+        return {
+          success: false,
+          error: 'BELOW_OCCUPIED',
+          message: `${occ2W} two-wheeler slot${occ2W === 1 ? ' is' : 's are'} booked right now. Two-wheeler slots cannot go below that.`,
+        }
+      }
+      if (occ4W > 0 && newFourTotal < occ4W) {
+        return {
+          success: false,
+          error: 'BELOW_OCCUPIED',
+          message: `${occ4W} four-wheeler slot${occ4W === 1 ? ' is' : 's are'} booked right now. Four-wheeler slots cannot go below that.`,
+        }
+      }
+      const totalOccupied = occ2W + occ4W + untypedOcc
+      if (newTwoTotal + newFourTotal < totalOccupied) {
+        return {
+          success: false,
+          error: 'BELOW_OCCUPIED',
+          message: `${totalOccupied} slot${totalOccupied === 1 ? ' is' : 's are'} booked right now. Total slots cannot go below that.`,
+        }
+      }
+
+      let avail2W = twoReq ? newTwoTotal - occ2W : 0
+      let avail4W = fourReq ? newFourTotal - occ4W : 0
+      if (untypedOcc > 0) {
+        const takeFrom4W = Math.min(avail4W, untypedOcc)
+        avail4W -= takeFrom4W
+        avail2W = Math.max(0, avail2W - (untypedOcc - takeFrom4W))
+      }
+
+      const nextVehicles = {
+        two_wheeler: twoReq && newTwoTotal > 0
+          ? { total: newTwoTotal, available: avail2W, pricePerHour: Number(twoReq.pricePerHour) || 0 }
+          : null,
+        four_wheeler: fourReq && newFourTotal > 0
+          ? { total: newFourTotal, available: avail4W, pricePerHour: Number(fourReq.pricePerHour) || 0 }
+          : null,
+      }
+      const nextPrices = [nextVehicles.two_wheeler?.pricePerHour, nextVehicles.four_wheeler?.pricePerHour].filter((p) => p > 0)
+
+      fields.vehicles = nextVehicles
+      fields.totalSlots = newTwoTotal + newFourTotal
+      fields.availableSlots = avail2W + avail4W
+      fields.price = nextPrices.length > 0 ? Math.min(...nextPrices) : (price ?? slot.price)
+    } else {
+      const occupied = slot.totalSlots - slot.availableSlots
+      if (totalSlots < occupied) {
+        return { success: false, error: 'BELOW_OCCUPIED', message: `${occupied} slot${occupied === 1 ? ' is' : 's are'} booked right now. Total slots cannot go below that.` }
+      }
+      fields.price = price
+      fields.totalSlots = totalSlots
+      fields.availableSlots = totalSlots - occupied
+    }
+
     if (slot.evCharging && evHourlyRate && evHourlyRate > 0) {
       fields.evCharging = { ...slot.evCharging, hourlyRate: evHourlyRate }
     }

@@ -2,6 +2,7 @@
 
 import { calculateOvertimeRates } from './overstayCalculator.js'
 import { resolveEffectiveHourlyRate, isEvChargingSlot } from './parkingCategories.js'
+import { getVehicleParkingPrice, getVehicleTypeMeta } from './vehicleTypes.js'
 
 const GRACE_PERIOD_MINUTES = 5
 const ARRIVAL_GRACE_MINUTES = 10 // 10 minutes grace for arrival
@@ -28,12 +29,16 @@ export function calculatePaymentBreakdown(booking, slot) {
     }
   }
 
-  // Effective hourly rate: parking price + EV charging rate for EV slots,
-  // otherwise the base parking price.
+  // Effective hourly rate: parking price (for the booking's vehicleType) + EV charging rate for EV slots.
   const isEv = slot ? isEvChargingSlot(slot) : false
-  const parkingHourlyRate = slot ? (slot.price || 0) : 0
+  const vehicleType = booking?.vehicleType || null
+  const parkingHourlyRate = slot
+    ? getVehicleParkingPrice(slot, vehicleType)
+    : (booking?.parkingHourlyRate ?? 0)
   const evHourlyRate = isEv ? (slot.evCharging?.hourlyRate || 0) : 0
-  const effectiveHourlyRate = slot ? resolveEffectiveHourlyRate(slot) : 30 // Default to ₹30/hr
+  const effectiveHourlyRate = slot
+    ? resolveEffectiveHourlyRate(slot, vehicleType)
+    : (booking?.parkingHourlyRate ?? 30) // Default to ₹30/hr
   const pricePerMinute = effectiveHourlyRate / 60
   
   // Calculate actual duration used
@@ -109,23 +114,24 @@ export function calculatePaymentBreakdown(booking, slot) {
   const evCharge = isEv ? actualDurationMinutes * (evHourlyRate / 60) * slotCount : 0
 
   const slotSuffix = slotCount > 1 ? ` × ${slotCount} slots` : ''
+  const vehicleSuffix = vehicleType ? ` (${getVehicleTypeMeta(vehicleType).shortLabel})` : ''
   const breakdown = []
   if (isEv && evHourlyRate > 0) {
     breakdown.push(
       {
-        label: 'Parking',
+        label: `Parking${vehicleSuffix}`,
         amount: parkingCharge,
-        description: `${actualDurationMinutes} min × ₹${(parkingHourlyRate / 60).toFixed(2)}/min (₹${parkingHourlyRate}/hr)`
+        description: `${actualDurationMinutes} min × ₹${(parkingHourlyRate / 60).toFixed(2)}/min (₹${parkingHourlyRate}/hr)${slotSuffix}`
       },
       {
         label: 'EV Charging',
         amount: evCharge,
-        description: `${actualDurationMinutes} min × ₹${(evHourlyRate / 60).toFixed(2)}/min (₹${evHourlyRate}/hr)`
+        description: `${actualDurationMinutes} min × ₹${(evHourlyRate / 60).toFixed(2)}/min (₹${evHourlyRate}/hr)${slotSuffix}`
       }
     )
   } else {
     breakdown.push({
-      label: 'Base Charge',
+      label: `Base Charge${vehicleSuffix}`,
       amount: baseCharge,
       description: `${actualDurationMinutes} min × ₹${(effectiveHourlyRate / 60).toFixed(2)}/min (₹${effectiveHourlyRate}/hr)${slotSuffix}`
     })

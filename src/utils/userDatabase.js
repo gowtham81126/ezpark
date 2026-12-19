@@ -85,7 +85,7 @@ const SAMPLE_PARKING_SLOTS = [
     slot: {
       name: 'T Nagar Parking',
       address: 'Usman Road, T Nagar, Chennai',
-      price: 25,
+      price: 15,
       distance: 0,
       isAvailable: true,
       ownerRating: 0,
@@ -96,8 +96,12 @@ const SAMPLE_PARKING_SLOTS = [
         '/images/parking/parking-2.jpg',
         '/images/parking/parking-3.jpg',
       ],
-      totalSlots: 4,
-      availableSlots: 4,
+      vehicles: {
+        two_wheeler: { total: 4, available: 4, pricePerHour: 15 },
+        four_wheeler: { total: 2, available: 2, pricePerHour: 25 },
+      },
+      totalSlots: 6,
+      availableSlots: 6,
       availability: {
         type: '24/7',
         label: '24/7'
@@ -114,7 +118,7 @@ const SAMPLE_PARKING_SLOTS = [
     slot: {
       name: 'Egmore Parking',
       address: 'Esplanade Metro Station Area, Egmore, Chennai',
-      price: 40,
+      price: 20,
       distance: 0,
       isAvailable: true,
       ownerRating: 0,
@@ -125,8 +129,12 @@ const SAMPLE_PARKING_SLOTS = [
         '/images/parking/parking-5.jpg',
         '/images/parking/parking-6.jpg',
       ],
-      totalSlots: 3,
-      availableSlots: 3,
+      vehicles: {
+        two_wheeler: { total: 3, available: 3, pricePerHour: 20 },
+        four_wheeler: { total: 2, available: 2, pricePerHour: 40 },
+      },
+      totalSlots: 5,
+      availableSlots: 5,
       availability: {
         type: 'custom',
         from: { hour: 7, minute: 0, period: 'AM' },
@@ -147,7 +155,7 @@ const SAMPLE_PARKING_SLOTS = [
     slot: {
       name: 'Anna Nagar EV Parking',
       address: 'Anna Nagar 2nd Avenue, Chennai',
-      price: 25,
+      price: 15,
       distance: 0,
       isAvailable: true,
       ownerRating: 0,
@@ -159,8 +167,12 @@ const SAMPLE_PARKING_SLOTS = [
         '/images/parking/parking-8.jpg',
         '/images/parking/parking-9.jpg',
       ],
-      totalSlots: 2,
-      availableSlots: 2,
+      vehicles: {
+        two_wheeler: { total: 3, available: 3, pricePerHour: 15 },
+        four_wheeler: { total: 2, available: 2, pricePerHour: 25 },
+      },
+      totalSlots: 5,
+      availableSlots: 5,
       availability: {
         type: '24/7',
         label: '24/7'
@@ -177,7 +189,7 @@ const SAMPLE_PARKING_SLOTS = [
     slot: {
       name: 'Velachery EV Parking',
       address: 'Velachery Main Road, Chennai',
-      price: 40,
+      price: 20,
       distance: 0,
       isAvailable: true,
       ownerRating: 0,
@@ -189,8 +201,12 @@ const SAMPLE_PARKING_SLOTS = [
         '/images/parking/parking-11.jpg',
         '/images/parking/parking-12.jpg',
       ],
-      totalSlots: 2,
-      availableSlots: 2,
+      vehicles: {
+        two_wheeler: { total: 3, available: 3, pricePerHour: 20 },
+        four_wheeler: { total: 2, available: 2, pricePerHour: 40 },
+      },
+      totalSlots: 5,
+      availableSlots: 5,
       availability: {
         type: 'custom',
         from: { hour: 8, minute: 0, period: 'AM' },
@@ -369,18 +385,38 @@ export const userDatabase = {
       for (const sample of SAMPLE_PARKING_SLOTS) {
         const existingIndex = slots.findIndex(slot => slot.id === sample.id)
         if (existingIndex !== -1) {
+          const existing = slots[existingIndex]
           const sampleEvCharging = sample.slot.evCharging ?? null
-          const existingEvCharging = slots[existingIndex].evCharging ?? null
+          const existingEvCharging = existing.evCharging ?? null
           const evChargingChanged = JSON.stringify(existingEvCharging) !== JSON.stringify(sampleEvCharging)
-          const priceChanged = slots[existingIndex].price !== sample.slot.price
-          const photosChanged = JSON.stringify(slots[existingIndex].photos ?? null) !== JSON.stringify(sample.slot.photos ?? null)
-          if (slots[existingIndex].name !== sample.slot.name || evChargingChanged || priceChanged || photosChanged) {
+          const priceChanged = existing.price !== sample.slot.price
+          const photosChanged = JSON.stringify(existing.photos ?? null) !== JSON.stringify(sample.slot.photos ?? null)
+          const missingVehicles = !existing.vehicles && Boolean(sample.slot.vehicles)
+
+          let nextVehicles = existing.vehicles
+          let nextTotalSlots = existing.totalSlots
+          let nextAvailableSlots = existing.availableSlots
+
+          if (missingVehicles) {
+            const occupied = Math.max(0, (existing.totalSlots || 0) - (existing.availableSlots || 0))
+            const two = { ...sample.slot.vehicles.two_wheeler }
+            const four = { ...sample.slot.vehicles.four_wheeler }
+            const take4W = Math.min(four.available, occupied)
+            four.available -= take4W
+            two.available = Math.max(0, two.available - (occupied - take4W))
+            nextVehicles = { two_wheeler: two, four_wheeler: four }
+            nextTotalSlots = sample.slot.totalSlots
+            nextAvailableSlots = two.available + four.available
+          }
+
+          if (existing.name !== sample.slot.name || evChargingChanged || priceChanged || photosChanged || missingVehicles) {
             slots[existingIndex] = {
-              ...slots[existingIndex],
+              ...existing,
               name: sample.slot.name,
               price: sample.slot.price,
               evCharging: sampleEvCharging,
-              photos: sample.slot.photos ?? slots[existingIndex].photos
+              photos: sample.slot.photos ?? existing.photos,
+              ...(missingVehicles ? { vehicles: nextVehicles, totalSlots: nextTotalSlots, availableSlots: nextAvailableSlots } : {}),
             }
             changed = true
           }

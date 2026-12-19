@@ -6,6 +6,7 @@ import { isParkingOpen, getRemainingOpenTime, formatCountdown } from '../utils/t
 import ParkingCategoryBadge from './ParkingCategoryBadge'
 import SlotPhotoGallery from './SlotPhotoGallery'
 import EditSlotDialog from './EditSlotDialog'
+import { VehicleTypeIcon } from './VehicleTypeBadge'
 import {
   getParkingCategory,
   getParkingCategoryMeta,
@@ -13,6 +14,15 @@ import {
   getEvChargerTypeLabel,
   isEvChargingSlot,
 } from '../utils/parkingCategories'
+import {
+  VEHICLE_TYPES,
+  getSlotAvailableCapacity,
+  getSlotTotalCapacity,
+  getSupportedVehicleTypes,
+  getVehicleConfig,
+  getVehicleParkingPrice,
+  hasDifferentVehiclePrices,
+} from '../utils/vehicleTypes'
 
 function SlotCard({ slot, view, onBook, calculatedDistance }) {
   const { toggleSlotAvailability, removeEntireLocation } = useStore()
@@ -23,7 +33,9 @@ function SlotCard({ slot, view, onBook, calculatedDistance }) {
   const [confirmRemove, setConfirmRemove] = useState(false)
 
   const isAvailable = slot.isAvailable
-  const isFull = slot.availableSlots === 0
+  const totalCapacity = getSlotTotalCapacity(slot)
+  const availableCapacity = getSlotAvailableCapacity(slot)
+  const isFull = availableCapacity === 0
   const isOpen = isParkingOpen(slot)
   const isEv = isEvChargingSlot(slot)
   const evRate = isEv ? slot.evCharging?.hourlyRate ?? 0 : 0
@@ -31,7 +43,12 @@ function SlotCard({ slot, view, onBook, calculatedDistance }) {
   const evChargingLabel = getEvChargingLabel(slot)
   const evChargerTypeLabel = getEvChargerTypeLabel(slot)
   const photos = slot.photos ?? []
-  const pct = slot.totalSlots > 0 ? (slot.availableSlots / slot.totalSlots) * 100 : 0
+  const pct = totalCapacity > 0 ? (availableCapacity / totalCapacity) * 100 : 0
+  const supportedTypes = getSupportedVehicleTypes(slot)
+  const twoCfg = getVehicleConfig(slot, VEHICLE_TYPES.TWO_WHEELER)
+  const fourCfg = getVehicleConfig(slot, VEHICLE_TYPES.FOUR_WHEELER)
+  const lowestPrice = getVehicleParkingPrice(slot)
+  const showFromPrice = hasDifferentVehiclePrices(slot)
 
   useEffect(() => {
     const updateCountdown = () => {
@@ -128,9 +145,9 @@ function SlotCard({ slot, view, onBook, calculatedDistance }) {
       <div>
         <div className="mb-1.5 flex items-center justify-between text-xs">
           <span className={`font-semibold ${isFull ? 'text-red-600' : 'text-slate-800'}`}>
-            {isFull ? 'Fully Booked' : `${slot.availableSlots} slot${slot.availableSlots === 1 ? '' : 's'} available`}
+            {isFull ? 'Fully Booked' : `${availableCapacity} slot${availableCapacity === 1 ? '' : 's'} available`}
           </span>
-          <span className="text-slate-500">{slot.totalSlots} total</span>
+          <span className="text-slate-500">{totalCapacity} total</span>
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
           <div
@@ -138,10 +155,44 @@ function SlotCard({ slot, view, onBook, calculatedDistance }) {
             style={{ width: `${isFull ? 100 : pct}%` }}
           />
         </div>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {twoCfg.enabled && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                twoCfg.available > 0
+                  ? 'border-sky-200 bg-sky-50 text-sky-700'
+                  : 'border-slate-200 bg-slate-100 text-slate-400'
+              }`}
+            >
+              <VehicleTypeIcon vehicleType={VEHICLE_TYPES.TWO_WHEELER} className="h-3.5 w-3.5" />
+              {showDistance ? `2W: ${twoCfg.available} free` : `2W ${twoCfg.available}/${twoCfg.total}`}
+            </span>
+          )}
+          {fourCfg.enabled && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                fourCfg.available > 0
+                  ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                  : 'border-slate-200 bg-slate-100 text-slate-400'
+              }`}
+            >
+              <VehicleTypeIcon vehicleType={VEHICLE_TYPES.FOUR_WHEELER} className="h-3.5 w-3.5" />
+              {showDistance ? `4W: ${fourCfg.available} free` : `4W ${fourCfg.available}/${fourCfg.total}`}
+            </span>
+          )}
+          {supportedTypes.length === 1 && (
+            <span className="text-[11px] font-medium text-slate-500">
+              {supportedTypes[0] === VEHICLE_TYPES.TWO_WHEELER ? '2W only' : '4W only'}
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="mt-auto flex items-baseline gap-1 pt-1">
-        <span className="text-2xl font-extrabold text-slate-900 tabular-nums">₹{slot.price}</span>
+        {showFromPrice && (
+          <span className="text-xs font-medium text-slate-500">from</span>
+        )}
+        <span className="text-2xl font-extrabold text-slate-900 tabular-nums">₹{lowestPrice}</span>
         <span className="text-sm text-slate-500">/hr</span>
         {isEv && evRate > 0 && (
           <span className="ml-1 text-xs font-semibold text-emerald-700 tabular-nums">+ ₹{evRate}/hr charging</span>
@@ -180,7 +231,7 @@ function SlotCard({ slot, view, onBook, calculatedDistance }) {
   }
 
   // Owner view
-  const hasBookedSlots = slot.availableSlots !== slot.totalSlots
+  const hasBookedSlots = availableCapacity !== totalCapacity
 
   const handleToggleAvailability = async () => {
     await toggleSlotAvailability(slot.id)

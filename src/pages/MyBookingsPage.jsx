@@ -5,6 +5,8 @@ import RouteMap from '../components/RouteMap'
 import CancelConfirmationModal from '../components/CancelConfirmationModal'
 import BookingProgress from '../components/BookingProgress'
 import ParkingCategoryBadge from '../components/ParkingCategoryBadge'
+import VehicleTypeBadge from '../components/VehicleTypeBadge'
+import SlotPhotoGallery from '../components/SlotPhotoGallery'
 import { userDatabase } from '../utils/userDatabase'
 import { getParkingCategory, resolveEffectiveHourlyRate } from '../utils/parkingCategories'
 import { groupBookings, bookingSlotCount, groupSlotCount } from '../utils/bookingGrouper'
@@ -42,7 +44,7 @@ function SessionBlock({ booking, slot, index, total, now }) {
   const isOverstaying = booking.status === BookingStatus.OVERSTAYING
   const count = bookingSlotCount(booking)
   const overstay = isOverstaying
-    ? getOverstayData(booking, now, slot ? resolveEffectiveHourlyRate(slot) : 30)
+    ? getOverstayData(booking, now, slot ? resolveEffectiveHourlyRate(slot, booking.vehicleType) : 30)
     : null
   const progress = plannedEnd ? Math.min(100, ((now - start) / Math.max(1, plannedEnd - start)) * 100) : 0
   const runningTotal = calculatePaymentBreakdown(booking.id)?.total ?? 0
@@ -55,18 +57,21 @@ function SessionBlock({ booking, slot, index, total, now }) {
 
   return (
     <div className={index > 0 ? 'border-t border-slate-200 pt-5 mt-5 space-y-4' : 'space-y-4'}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={`text-xs font-medium ${isOverstaying ? 'text-red-600' : 'text-emerald-700'}`}>
           {total > 1 ? `Booking ${index + 1} of ${total} · ` : ''}Started {formatTime(booking.startTime)}
           {count > 1 && ` · ×${count} slots`}
         </p>
-        <span
-          className={`text-[11px] px-2.5 py-0.5 rounded-full font-semibold ${
-            isOverstaying ? 'bg-red-50 text-red-700 ring-1 ring-red-200' : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-          }`}
-        >
-          {booking.status}
-        </span>
+        <div className="flex items-center gap-1.5">
+          {booking.vehicleType && <VehicleTypeBadge vehicleType={booking.vehicleType} showFull />}
+          <span
+            className={`text-[11px] px-2.5 py-0.5 rounded-full font-semibold ${
+              isOverstaying ? 'bg-red-50 text-red-700 ring-1 ring-red-200' : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+            }`}
+          >
+            {booking.status}
+          </span>
+        </div>
       </div>
 
       <BookingProgress booking={booking} />
@@ -194,6 +199,7 @@ function MyBookingsPage() {
   const [cancelBookingId, setCancelBookingId] = useState(null)
   const [locationError, setLocationError] = useState(null)
   const [ownerDetails, setOwnerDetails] = useState({})
+  const [gallerySlot, setGallerySlot] = useState(null)
 
   const myBookings = useMemo(() => (bookings || []).filter((b) => b.driverId === currentUser?.id), [bookings, currentUser?.id])
 
@@ -272,6 +278,27 @@ function MyBookingsPage() {
   const getSlotName = (slotId) => parkingSlots.find((s) => s.id === slotId)?.name || slotId
   const getSlotCategory = (slotId) => getParkingCategory(parkingSlots.find((s) => s.id === slotId))
 
+  const renderSlotPhotoBanner = (slot) => {
+    const photos = slot?.photos ?? []
+    if (photos.length === 0) return null
+    return (
+      <button
+        type="button"
+        onClick={() => setGallerySlot(slot)}
+        className="group relative mb-5 block w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
+      >
+        <img
+          src={photos[0]}
+          alt={slot.name}
+          className="h-44 w-full object-cover transition-transform duration-500 group-hover:scale-105"
+        />
+        <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1.5 rounded-full bg-slate-900/75 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">
+          See photos of the place ({photos.length})
+        </span>
+      </button>
+    )
+  }
+
   const renderOwnerCard = (ownerId, hasOverstay = false) => {
     const owner = ownerDetails[ownerId]
     if (!owner) return null
@@ -338,14 +365,21 @@ function MyBookingsPage() {
               </div>
             </div>
 
+            {renderSlotPhotoBanner(slot)}
+
             {renderOwnerCard(group[0]?.ownerId, false)}
 
             {group.map((b, idx) => (
               <div key={b.id} className={idx > 0 ? 'border-t border-slate-200 pt-5 mt-5 space-y-4' : 'space-y-4'}>
-                {group.length > 1 && (
-                  <p className="text-xs font-semibold text-emerald-700">
-                    Booking {idx + 1} of {group.length}
-                  </p>
+                {(group.length > 1 || b.vehicleType) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {group.length > 1 ? (
+                      <p className="text-xs font-semibold text-emerald-700">
+                        Booking {idx + 1} of {group.length}
+                      </p>
+                    ) : <span />}
+                    {b.vehicleType && <VehicleTypeBadge vehicleType={b.vehicleType} showFull />}
+                  </div>
                 )}
 
                 <BookingProgress booking={b} />
@@ -379,7 +413,7 @@ function MyBookingsPage() {
                   <div>
                     <p className="text-xs text-slate-500">Estimate</p>
                     <p className="font-semibold text-slate-900 mt-0.5 tabular-nums">
-                      {money((b.durationMinutes / 60) * resolveEffectiveHourlyRate(slot) * bookingSlotCount(b))}
+                      {money((b.durationMinutes / 60) * resolveEffectiveHourlyRate(slot, b.vehicleType) * bookingSlotCount(b))}
                     </p>
                   </div>
                   <div>
@@ -450,6 +484,8 @@ function MyBookingsPage() {
                 </span>
               </div>
             </div>
+
+            {renderSlotPhotoBanner(slot)}
 
             {renderOwnerCard(group[0]?.ownerId, hasOverstay)}
 
@@ -552,42 +588,77 @@ function MyBookingsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                   {bookingTabs.map((tab) => {
                     const first = tab.group[0]
+                    const slot = parkingSlots.find((s) => s.id === tab.slotId)
+                    const photos = slot?.photos ?? []
                     const owner = ownerDetails[first?.ownerId]
                     const isOverstaying = tab.group.some((b) => b.status === BookingStatus.OVERSTAYING)
                     const isConfirmed = tab.kind === 'confirmed'
+                    const vehicleTypes = [...new Set(tab.group.map((b) => b.vehicleType).filter(Boolean))]
+                    const statusLabel = isConfirmed ? BookingStatus.CONFIRMED : isOverstaying ? BookingStatus.OVERSTAYING : BookingStatus.ACTIVE
                     return (
                       <button
                         key={tab.key}
                         onClick={() => setSearchParams({ b: tab.key })}
-                        className={`group bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/90 p-5 min-h-[175px] flex flex-col items-start gap-2.5 text-left shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 focus:outline-none focus-visible:ring-2 ${
+                        className={`group bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/90 overflow-hidden flex flex-col text-left shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 focus:outline-none focus-visible:ring-2 ${
                           isOverstaying ? 'hover:border-red-300 focus-visible:ring-red-500' : 'hover:border-emerald-300 focus-visible:ring-emerald-500'
                         }`}
                       >
-                        <div className="flex items-center justify-between w-full">
-                          <span className={`w-2.5 h-2.5 rounded-full ring-4 ${isOverstaying ? 'bg-red-500 ring-red-50' : 'bg-emerald-500 ring-emerald-50'}`} />
+                        <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-100">
+                          {photos[0] ? (
+                            <img
+                              src={photos[0]}
+                              alt={getSlotName(tab.slotId)}
+                              loading="lazy"
+                              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-blue-600 to-indigo-800 text-white/80">
+                              <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                              </svg>
+                            </div>
+                          )}
                           <span
-                            className={`text-[11px] px-2.5 py-0.5 rounded-full font-semibold ${
-                              isOverstaying
-                                ? 'bg-red-50 text-red-700 ring-1 ring-red-200'
-                                : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                            className={`absolute left-2.5 top-2.5 text-[11px] px-2.5 py-1 rounded-full font-semibold shadow-sm ${
+                              isOverstaying ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white'
                             }`}
                           >
-                            {isConfirmed ? BookingStatus.CONFIRMED : isOverstaying ? BookingStatus.OVERSTAYING : BookingStatus.ACTIVE}
+                            {statusLabel}
                           </span>
+                          {photos.length > 1 && (
+                            <span className="absolute bottom-2.5 right-2.5 inline-flex items-center rounded-full bg-slate-900/75 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
+                              {photos.length} photos
+                            </span>
+                          )}
                         </div>
-                        <div className="w-full">
-                          <p className="font-semibold text-slate-900 text-base truncate">{owner?.name || 'Owner'}</p>
-                          <p className="text-xs text-slate-500 mt-0.5">{owner?.phoneNumber || 'No phone'}</p>
-                          <div className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 mt-1.5 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md">
-                            <span className="text-amber-400">★</span>
-                            <span>{Number(getOwnerAverageRating(first?.ownerId)) > 0 ? getOwnerAverageRating(first?.ownerId) : 'New'}</span>
+
+                        <div className="p-4 flex-1 w-full flex flex-col gap-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-semibold text-slate-900 text-base truncate">{owner?.name || 'Owner'}</p>
+                              <p className="text-xs text-slate-500 mt-0.5">{owner?.phoneNumber || 'No phone'}</p>
+                            </div>
+                            <div className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md flex-shrink-0">
+                              <span className="text-amber-400">★</span>
+                              <span>{Number(getOwnerAverageRating(first?.ownerId)) > 0 ? getOwnerAverageRating(first?.ownerId) : 'New'}</span>
+                            </div>
                           </div>
-                        </div>
-                        <div className="mt-auto pt-3 border-t border-slate-100 w-full">
-                          <p className="text-xs font-semibold text-slate-800 truncate">{getSlotName(tab.slotId)}</p>
-                          <p className="text-xs text-slate-500 mt-0.5">
-                            {groupSlotCount(tab.group)} slot{groupSlotCount(tab.group) === 1 ? '' : 's'} · Tap to view
-                          </p>
+
+                          {vehicleTypes.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {vehicleTypes.map((vt) => (
+                                <VehicleTypeBadge key={vt} vehicleType={vt} />
+                              ))}
+                            </div>
+                          )}
+
+                          <div className="mt-auto pt-3 border-t border-slate-100 w-full">
+                            <p className="text-xs font-semibold text-slate-800 truncate">{getSlotName(tab.slotId)}</p>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              {groupSlotCount(tab.group)} slot{groupSlotCount(tab.group) === 1 ? '' : 's'} · Tap to view
+                            </p>
+                          </div>
                         </div>
                       </button>
                     )
@@ -604,6 +675,14 @@ function MyBookingsPage() {
           onClose={() => { setShowCancelModal(false); setCancelBookingId(null) }}
           userType="driver"
         />
+
+        {gallerySlot?.photos?.length > 0 && (
+          <SlotPhotoGallery
+            photos={gallerySlot.photos}
+            title={gallerySlot.name}
+            onClose={() => setGallerySlot(null)}
+          />
+        )}
       </div>
     </div>
   )

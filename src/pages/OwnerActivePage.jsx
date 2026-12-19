@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore, BookingStatus } from '../store/useStore'
 import BookingProgress from '../components/BookingProgress'
 import ParkingCategoryBadge from '../components/ParkingCategoryBadge'
+import VehicleTypeBadge from '../components/VehicleTypeBadge'
 import { userDatabase } from '../utils/userDatabase'
 import { getParkingCategory, resolveEffectiveHourlyRate } from '../utils/parkingCategories'
 import { getOverstayData } from '../utils/overstayCalculator'
@@ -63,9 +64,9 @@ function OwnerActivePage() {
   const slotOf = (slotId) => parkingSlots.find((s) => s.id === slotId)
   const getSlotName = (slotId) => slotOf(slotId)?.name || slotId
   const getSlotCategory = (slotId) => getParkingCategory(slotOf(slotId))
-  const getSlotHourlyRate = (slotId) => {
+  const getSlotHourlyRate = (slotId, vehicleType = null) => {
     const slot = slotOf(slotId)
-    return slot ? resolveEffectiveHourlyRate(slot) : 30
+    return slot ? resolveEffectiveHourlyRate(slot, vehicleType) : 30
   }
 
   const handleVerifyExitOTP = async (bookingId) => {
@@ -161,23 +162,26 @@ function OwnerActivePage() {
         {group.map((b, idx) => {
           const isOverstaying = b.status === BookingStatus.OVERSTAYING
           const count = bookingSlotCount(b)
-          const overstayInfo = isOverstaying ? getOverstayData(b, now, getSlotHourlyRate(b.slotId)) : null
+          const overstayInfo = isOverstaying ? getOverstayData(b, now, getSlotHourlyRate(b.slotId, b.vehicleType)) : null
           const plannedEnd = b.plannedEndTime ? new Date(b.plannedEndTime).getTime() : null
           const earning = calculatePaymentBreakdown(b, slot).total
 
           return (
             <div key={b.id} className={idx > 0 ? 'border-t border-slate-200 pt-5 mt-5 space-y-4' : 'space-y-4'}>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className={`text-xs font-medium ${isOverstaying ? 'text-red-600' : 'text-emerald-700'}`}>
                   {group.length > 1 ? `Booking ${idx + 1} of ${group.length} · ` : ''}Started {formatTime(b.startTime)}
                 </p>
-                <span
-                  className={`text-[11px] px-2.5 py-0.5 rounded-full font-semibold ${
-                    isOverstaying ? 'bg-red-50 text-red-700 ring-1 ring-red-200' : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                  }`}
-                >
-                  {b.status}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  {b.vehicleType && <VehicleTypeBadge vehicleType={b.vehicleType} showFull />}
+                  <span
+                    className={`text-[11px] px-2.5 py-0.5 rounded-full font-semibold ${
+                      isOverstaying ? 'bg-red-50 text-red-700 ring-1 ring-red-200' : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                    }`}
+                  >
+                    {b.status}
+                  </span>
+                </div>
               </div>
 
               <BookingProgress booking={b} />
@@ -340,6 +344,7 @@ function OwnerActivePage() {
               const driver = driverDetails[first.driverId]
               const slotCount = groupSlotCount(group)
               const hasOverstaying = group.some((b) => b.status === BookingStatus.OVERSTAYING)
+              const vehicleTypes = [...new Set(group.map((b) => b.vehicleType).filter(Boolean))]
               return (
                 <button
                   key={key}
@@ -348,11 +353,16 @@ function OwnerActivePage() {
                     hasOverstaying ? 'hover:border-red-300' : 'hover:border-emerald-300'
                   }`}
                 >
-                  <div className="flex items-center justify-between w-full">
+                  <div className="flex items-center justify-between w-full gap-1.5">
                     <span className={`w-2.5 h-2.5 rounded-full ring-4 ${hasOverstaying ? 'bg-red-500 ring-red-50' : 'bg-emerald-500 ring-emerald-50'}`} />
-                    <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-semibold ${hasOverstaying ? 'bg-red-50 text-red-700 ring-1 ring-red-200' : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'}`}>
-                      {hasOverstaying ? BookingStatus.OVERSTAYING : BookingStatus.ACTIVE}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {vehicleTypes.map((vt) => (
+                        <VehicleTypeBadge key={vt} vehicleType={vt} />
+                      ))}
+                      <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-semibold ${hasOverstaying ? 'bg-red-50 text-red-700 ring-1 ring-red-200' : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'}`}>
+                        {hasOverstaying ? BookingStatus.OVERSTAYING : BookingStatus.ACTIVE}
+                      </span>
+                    </div>
                   </div>
                   <div className="w-full">
                     <p className="font-semibold text-slate-900 text-base truncate">{driver?.name || 'Driver'}</p>

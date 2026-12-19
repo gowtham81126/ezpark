@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore, BookingStatus } from '../store/useStore'
 import ConfirmedBookingCard from '../components/ConfirmedBookingCard'
+import VehicleTypeBadge from '../components/VehicleTypeBadge'
 import { userDatabase } from '../utils/userDatabase'
 import { groupBookings, groupSlotCount } from '../utils/bookingGrouper'
 
@@ -103,17 +104,23 @@ function OwnerConfirmedPage() {
               const first = group[0]
               const driver = driverDetails[first.driverId]
               const slotCount = groupSlotCount(group)
+              const vehicleTypes = [...new Set(group.map((b) => b.vehicleType).filter(Boolean))]
               return (
                 <button
                   key={key}
                   onClick={() => setSearchParams({ b: key })}
                   className="group bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/90 p-5 min-h-[175px] flex flex-col items-start gap-2.5 text-left shadow-sm hover:shadow-md hover:border-emerald-300 hover:-translate-y-0.5 transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                 >
-                  <div className="flex items-center justify-between w-full">
+                  <div className="flex items-center justify-between w-full gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-50" />
-                    <span className="text-[11px] px-2.5 py-0.5 rounded-full font-semibold bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">
-                      {BookingStatus.CONFIRMED}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {vehicleTypes.map((vt) => (
+                        <VehicleTypeBadge key={vt} vehicleType={vt} />
+                      ))}
+                      <span className="text-[11px] px-2.5 py-0.5 rounded-full font-semibold bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">
+                        {BookingStatus.CONFIRMED}
+                      </span>
+                    </div>
                   </div>
                   <div className="w-full">
                     <p className="font-semibold text-slate-900 text-base truncate">{driver?.name || 'Driver'}</p>

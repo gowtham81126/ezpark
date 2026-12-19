@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useStore, BookingStatus } from '../store/useStore'
 import { sumBills } from '../utils/paymentCalculator'
 import { moneyShort } from '../utils/formatters'
+import { getSlotTotalCapacity } from '../utils/vehicleTypes'
 
 function OwnerDashboard() {
   const navigate = useNavigate()
@@ -30,7 +31,7 @@ function OwnerDashboard() {
   const slotsInUse = ownerBookings
     .filter((b) => [BookingStatus.ACTIVE, BookingStatus.OVERSTAYING].includes(b.status))
     .reduce((sum, b) => sum + (b.slotCount || 1), 0)
-  const capacity = mySlots.reduce((sum, s) => sum + s.totalSlots, 0)
+  const capacity = mySlots.reduce((sum, s) => sum + getSlotTotalCapacity(s), 0)
 
   const menuCards = [
     {

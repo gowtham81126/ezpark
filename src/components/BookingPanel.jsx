@@ -5,8 +5,17 @@ import { userDatabase } from '../utils/userDatabase'
 import { useStore } from '../store/useStore'
 import ParkingCategoryBadge from './ParkingCategoryBadge'
 import SlotPhotoGallery from './SlotPhotoGallery'
+import { VehicleTypeIcon } from './VehicleTypeBadge'
 import { getEvChargingLabel, getEvChargerTypeLabel, isEvChargingSlot, resolveEffectiveHourlyRate } from '../utils/parkingCategories'
 import { normalizeVehicle, prettyVehicle } from '../utils/formatters'
+import {
+  VEHICLE_TYPES,
+  VEHICLE_TYPE_META,
+  getSlotAvailableCapacity,
+  getSlotTotalCapacity,
+  getSupportedVehicleTypes,
+  getVehicleConfig,
+} from '../utils/vehicleTypes'
 
 const PAYMENT_OPTIONS = [
   { value: 'upi', label: 'UPI', hint: 'Charged at exit' },
@@ -25,6 +34,10 @@ function BookingPanel({ slot, onConfirm, onCancel }) {
   const currentUser = useStore((s) => s.currentUser)
   const getOwnerAverageRating = useStore((s) => s.getOwnerAverageRating)
   const [step, setStep] = useState('details')
+  const [vehicleType, setVehicleType] = useState(() => {
+    const supported = getSupportedVehicleTypes(slot)
+    return supported.find((t) => getVehicleConfig(slot, t).available > 0) || supported[0] || VEHICLE_TYPES.FOUR_WHEELER
+  })
   const [slotCount, setSlotCount] = useState(1)
   const [selectedDuration, setSelectedDuration] = useState(1)
   const [customDuration, setCustomDuration] = useState({ days: 0, hours: 0, minutes: 15 })
@@ -38,7 +51,10 @@ function BookingPanel({ slot, onConfirm, onCancel }) {
   const savedVehicles = currentUser?.vehicles ?? []
 
   useEffect(() => {
+    const supported = getSupportedVehicleTypes(slot)
+    const defaultType = supported.find((t) => getVehicleConfig(slot, t).available > 0) || supported[0] || VEHICLE_TYPES.FOUR_WHEELER
     setStep('details')
+    setVehicleType(defaultType)
     setSlotCount(1)
     setSelectedDuration(1)
     setIsCustom(false)
@@ -64,13 +80,25 @@ function BookingPanel({ slot, onConfirm, onCancel }) {
   const isDetailsStep = step === 'details'
   const isEvSlot = slot ? isEvChargingSlot(slot) : false
 
+  const twoCfg = getVehicleConfig(slot, VEHICLE_TYPES.TWO_WHEELER)
+  const fourCfg = getVehicleConfig(slot, VEHICLE_TYPES.FOUR_WHEELER)
+  const selectedTypeConfig = getVehicleConfig(slot, vehicleType)
+  const selectedTypeMeta = VEHICLE_TYPE_META[vehicleType] || VEHICLE_TYPE_META[VEHICLE_TYPES.FOUR_WHEELER]
+  const totalAvailableCapacity = getSlotAvailableCapacity(slot)
+  const totalCapacity = getSlotTotalCapacity(slot)
+
   const maxDuration = is24x7 ? Infinity : getMaxBookingDuration(slot)
-  const pricePerHour = slot ? resolveEffectiveHourlyRate(slot) : 0
-  const parkingRate = slot?.price || 0
+  const pricePerHour = slot ? resolveEffectiveHourlyRate(slot, vehicleType) : 0
+  const parkingRate = selectedTypeConfig.enabled ? selectedTypeConfig.pricePerHour : (slot?.price || 0)
   const evChargingLabel = isEvSlot ? getEvChargingLabel(slot) : null
   const evRate = isEvSlot ? (slot?.evCharging?.hourlyRate || 0) : 0
   const evChargerTypeLabel = isEvSlot ? getEvChargerTypeLabel(slot) : null
-  const canProceed = Boolean(slot) && slot.availableSlots > 0 && slot.isAvailable && isParkingOpen(slot)
+  const canProceed =
+    Boolean(slot) &&
+    selectedTypeConfig.enabled &&
+    selectedTypeConfig.available > 0 &&
+    slot.isAvailable &&
+    isParkingOpen(slot)
   const hasVehicle = Boolean(normalizeVehicle(vehicle))
 
   const durationOptions = [1, 2, 3, 5, 8]
@@ -111,6 +139,7 @@ function BookingPanel({ slot, onConfirm, onCancel }) {
       onConfirm(totalDurationMinutes, slotCount, {
         vehicleNumber: normalizeVehicle(vehicle) || null,
         paymentMethod,
+        vehicleType,
       })
     }, PROCESSING_STEPS.length * 650 + 300)
   }
@@ -197,8 +226,62 @@ function BookingPanel({ slot, onConfirm, onCancel }) {
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                 <ParkingCategoryBadge slot={slot} />
                 <span className="text-xs font-medium text-blue-700 bg-white border border-blue-200 px-2.5 py-1 rounded-full">
-                  {slot.availableSlots} / {slot.totalSlots} slots open
+                  {totalAvailableCapacity} / {totalCapacity} slots open
                 </span>
+              </div>
+            </div>
+
+            {/* Vehicle Type Selector */}
+            <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 mb-4">
+              <p className="text-sm font-semibold text-slate-800 mb-2.5">Select Vehicle Type</p>
+              <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Vehicle type">
+                {[
+                  { type: VEHICLE_TYPES.TWO_WHEELER, cfg: twoCfg, meta: VEHICLE_TYPE_META[VEHICLE_TYPES.TWO_WHEELER] },
+                  { type: VEHICLE_TYPES.FOUR_WHEELER, cfg: fourCfg, meta: VEHICLE_TYPE_META[VEHICLE_TYPES.FOUR_WHEELER] },
+                ].map(({ type, cfg, meta }) => {
+                  const selected = vehicleType === type
+                  const selectable = cfg.enabled && cfg.available > 0
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      disabled={!cfg.enabled || cfg.available <= 0}
+                      onClick={() => {
+                        setVehicleType(type)
+                        setSlotCount((prev) => Math.min(Math.max(1, prev), Math.max(1, cfg.available)))
+                      }}
+                      className={`rounded-xl border-2 p-3 text-left transition-all ${
+                        !cfg.enabled || cfg.available <= 0
+                          ? 'border-slate-200 bg-slate-100/70 text-slate-400 cursor-not-allowed'
+                          : selected
+                            ? 'border-blue-600 bg-blue-50 text-blue-900 shadow-sm'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
+                          <VehicleTypeIcon vehicleType={type} className="h-4 w-4" />
+                          {meta.shortLabel}
+                        </span>
+                        <span className={`text-xs font-bold tabular-nums ${selectable ? 'text-slate-900' : 'text-slate-400'}`}>
+                          {cfg.enabled ? `₹${cfg.pricePerHour}/hr` : 'N/A'}
+                        </span>
+                      </div>
+                      <p className="text-xs font-medium mt-1 opacity-85">{meta.label}</p>
+                      <p className={`text-[11px] font-semibold mt-0.5 ${
+                        !cfg.enabled
+                          ? 'text-slate-400'
+                          : cfg.available > 0
+                            ? 'text-emerald-700'
+                            : 'text-red-500'
+                      }`}>
+                        {!cfg.enabled ? 'Not supported' : cfg.available > 0 ? `${cfg.available} free` : 'Full'}
+                      </p>
+                    </button>
+                  )
+                })}
               </div>
             </div>
 
@@ -228,9 +311,11 @@ function BookingPanel({ slot, onConfirm, onCancel }) {
             {/* Number of Slots Selector */}
             {canProceed && (
               <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 mb-5">
-                <p className="text-sm font-semibold text-slate-800 mb-3">Number of Slots</p>
+                <p className="text-sm font-semibold text-slate-800 mb-3">
+                  Number of {selectedTypeMeta.shortLabel} Slots
+                </p>
                 <div className="flex flex-wrap gap-2 mb-2.5">
-                  {Array.from({ length: Math.min(slot.availableSlots, 6) }, (_, i) => i + 1).map((n) => (
+                  {Array.from({ length: Math.min(selectedTypeConfig.available, 6) }, (_, i) => i + 1).map((n) => (
                     <button
                       key={n}
                       type="button"
@@ -244,15 +329,15 @@ function BookingPanel({ slot, onConfirm, onCancel }) {
                       {n}
                     </button>
                   ))}
-                  {slot.availableSlots > 6 && (
+                  {selectedTypeConfig.available > 6 && (
                     <input
                       type="number"
                       min="1"
-                      max={slot.availableSlots}
+                      max={selectedTypeConfig.available}
                       value={slotCount > 6 ? slotCount : ''}
                       onChange={(e) => {
                         const v = parseInt(e.target.value)
-                        if (!isNaN(v)) setSlotCount(Math.min(Math.max(v, 1), slot.availableSlots))
+                        if (!isNaN(v)) setSlotCount(Math.min(Math.max(v, 1), selectedTypeConfig.available))
                       }}
                       placeholder="7+"
                       className="w-20 px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -260,7 +345,7 @@ function BookingPanel({ slot, onConfirm, onCancel }) {
                   )}
                 </div>
                 <p className="text-xs text-slate-500">
-                  One booking &amp; one OTP covers all {slotCount} slot{slotCount === 1 ? '' : 's'}
+                  One booking &amp; one OTP covers all {slotCount} {selectedTypeMeta.label.toLowerCase()} slot{slotCount === 1 ? '' : 's'}
                 </p>
               </div>
             )}
@@ -452,7 +537,9 @@ function BookingPanel({ slot, onConfirm, onCancel }) {
               <div className="space-y-2.5 mb-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-sm font-medium text-slate-800">Parking</p>
+                    <p className="text-sm font-medium text-slate-800">
+                      Parking ({selectedTypeMeta.label})
+                    </p>
                     <p className="text-xs text-slate-500">
                       ₹{parkingRate}/hr × {formatHours(durationHours)}{slotCount > 1 ? ` × ${slotCount} slots` : ''}
                     </p>

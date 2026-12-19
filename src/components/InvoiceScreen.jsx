@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import PaymentBreakdown from './PaymentBreakdown'
 import ParkingCategoryBadge from './ParkingCategoryBadge'
+import VehicleTypeBadge from './VehicleTypeBadge'
 import { userDatabase } from '../utils/userDatabase'
 import { useStore } from '../store/useStore'
 import { getEvChargingLabel, getEvChargerTypeLabel } from '../utils/parkingCategories'
@@ -110,7 +111,10 @@ function InvoiceScreen({ booking, breakdown, onClose, onContinue, userType, cont
           </div>
           <div>
             <p className="text-xs font-medium text-slate-500">Category</p>
-            <ParkingCategoryBadge category={booking.parkingCategory} slot={slot} className="mt-1" />
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <ParkingCategoryBadge category={booking.parkingCategory} slot={slot} />
+              {booking.vehicleType && <VehicleTypeBadge vehicleType={booking.vehicleType} showFull />}
+            </div>
           </div>
           {booking.vehicleNumber && (
             <div>

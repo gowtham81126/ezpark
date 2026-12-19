@@ -1,3 +1,5 @@
+import { getVehicleParkingPrice } from './vehicleTypes.js'
+
 export const PARKING_CATEGORIES = {
   REGULAR: 'regular',
   EV_CHARGING: 'ev_charging',
@@ -79,11 +81,11 @@ export const isEvChargingSlot = (slot) => {
   return getParkingCategory(slot) === PARKING_CATEGORIES.EV_CHARGING
 }
 
-// Effective hourly rate = parking price + EV charging rate (EV slots only).
+// Effective hourly rate = parking price (for vehicleType if given, else lowest) + EV charging rate (EV slots only).
 // This is the single source of truth for billing.
-export const resolveEffectiveHourlyRate = (slot) => {
+export const resolveEffectiveHourlyRate = (slot, vehicleType = null) => {
   if (!slot) return 0
-  const base = slot?.price || 0
+  const base = getVehicleParkingPrice(slot, vehicleType)
   if (isEvChargingSlot(slot)) {
     const evRate = slot?.evCharging?.hourlyRate
     if (evRate && evRate > 0) return base + evRate

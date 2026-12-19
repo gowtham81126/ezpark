@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from '../store/useStore'
 import { isEvChargingSlot } from '../utils/parkingCategories'
+import VehicleSlotsFields from './VehicleSlotsFields'
+import { VEHICLE_MODE, buildVehiclesPayload, draftVehiclesFromSlot } from '../utils/vehicleTypes'
 import AvailabilityPicker, {
   buildAvailability,
   draftFromAvailability,
@@ -11,19 +13,27 @@ import AvailabilityPicker, {
 function EditSlotDialog({ slot, open, onClose }) {
   const updateParkingSlotDetails = useStore((s) => s.updateParkingSlotDetails)
   const isEv = isEvChargingSlot(slot)
+  const initialDraft = draftVehiclesFromSlot(slot)
   const [name, setName] = useState(slot.name)
-  const [price, setPrice] = useState(String(slot.price))
+  const [vehicleMode, setVehicleMode] = useState(initialDraft.mode)
+  const [twoTotal, setTwoTotal] = useState(initialDraft.twoTotal)
+  const [twoPrice, setTwoPrice] = useState(initialDraft.twoPrice)
+  const [fourTotal, setFourTotal] = useState(initialDraft.fourTotal)
+  const [fourPrice, setFourPrice] = useState(initialDraft.fourPrice)
   const [evRate, setEvRate] = useState(String(slot.evCharging?.hourlyRate ?? ''))
-  const [total, setTotal] = useState(String(slot.totalSlots))
   const [availability, setAvailability] = useState(() => draftFromAvailability(slot.availability))
   const [error, setError] = useState(null)
 
   useEffect(() => {
     if (!open) return
+    const nextDraft = draftVehiclesFromSlot(slot)
     setName(slot.name)
-    setPrice(String(slot.price))
+    setVehicleMode(nextDraft.mode)
+    setTwoTotal(nextDraft.twoTotal)
+    setTwoPrice(nextDraft.twoPrice)
+    setFourTotal(nextDraft.fourTotal)
+    setFourPrice(nextDraft.fourPrice)
     setEvRate(String(slot.evCharging?.hourlyRate ?? ''))
-    setTotal(String(slot.totalSlots))
     setAvailability(draftFromAvailability(slot.availability))
     setError(null)
   }, [open, slot])
@@ -32,20 +42,35 @@ function EditSlotDialog({ slot, open, onClose }) {
 
   const save = async (e) => {
     e.preventDefault()
-    const p = parseFloat(price)
-    const t = parseInt(total, 10)
+    const needTwo = vehicleMode === VEHICLE_MODE.BOTH || vehicleMode === VEHICLE_MODE.TWO_WHEELER
+    const needFour = vehicleMode === VEHICLE_MODE.BOTH || vehicleMode === VEHICLE_MODE.FOUR_WHEELER
     const ev = parseFloat(evRate)
+
     if (!name.trim()) return setError('Location name is required')
-    if (!(p > 0)) return setError('Price must be greater than 0')
-    if (!(t > 0)) return setError('Number of slots must be greater than 0')
+    if (needTwo) {
+      if (!(parseInt(twoTotal, 10) > 0)) return setError('Two-wheeler slots must be greater than 0')
+      if (!(parseFloat(twoPrice) > 0)) return setError('Two-wheeler rate must be greater than 0')
+    }
+    if (needFour) {
+      if (!(parseInt(fourTotal, 10) > 0)) return setError('Four-wheeler slots must be greater than 0')
+      if (!(parseFloat(fourPrice) > 0)) return setError('Four-wheeler rate must be greater than 0')
+    }
     if (isEv && !(ev > 0)) return setError('EV charging rate must be greater than 0')
     if (availability.choice === 'custom' && !isCustomRangeValid(availability)) {
       return setError('To time must be different from From time')
     }
+
+    const { vehicles, totalSlots, price } = buildVehiclesPayload({
+      mode: vehicleMode,
+      twoWheeler: { total: twoTotal, pricePerHour: twoPrice },
+      fourWheeler: { total: fourTotal, pricePerHour: fourPrice },
+    })
+
     const result = await updateParkingSlotDetails(slot.id, {
       name: name.trim(),
-      price: p,
-      totalSlots: t,
+      price,
+      totalSlots,
+      vehicles,
       availability: buildAvailability(availability),
       ...(isEv ? { evHourlyRate: ev } : {}),
     })
@@ -94,35 +119,22 @@ function EditSlotDialog({ slot, open, onClose }) {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor={`price-${slot.id}`} className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
-                Parking price (₹/hr)
-              </label>
-              <input
-                id={`price-${slot.id}`}
-                type="number"
-                min="0"
-                step="0.01"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <div>
-              <label htmlFor={`total-${slot.id}`} className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
-                Total slots
-              </label>
-              <input
-                id={`total-${slot.id}`}
-                type="number"
-                min="1"
-                value={total}
-                onChange={(e) => setTotal(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </div>
+          <VehicleSlotsFields
+            mode={vehicleMode}
+            onModeChange={(nextMode) => {
+              setVehicleMode(nextMode)
+              setError(null)
+            }}
+            twoTotal={twoTotal}
+            twoPrice={twoPrice}
+            onTwoTotalChange={setTwoTotal}
+            onTwoPriceChange={setTwoPrice}
+            fourTotal={fourTotal}
+            fourPrice={fourPrice}
+            onFourTotalChange={setFourTotal}
+            onFourPriceChange={setFourPrice}
+            idPrefix={`edit-${slot.id}`}
+          />
 
           {isEv && (
             <div>

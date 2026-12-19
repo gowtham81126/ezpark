@@ -13,6 +13,7 @@ import {
   getParkingCategoryMeta,
   resolveEffectiveHourlyRate,
 } from '../utils/parkingCategories'
+import { getSlotAvailableCapacity } from '../utils/vehicleTypes'
 
 function formatDistanceText(routeData) {
   if (!routeData || routeData.distance === null) return 'Distance unavailable'
@@ -93,7 +94,7 @@ function FindParkingPage() {
       .filter((slot) => slot.ownerId !== currentUser?.id)
       .filter((slot) => !q || slot.name.toLowerCase().includes(q) || (slot.address ?? '').toLowerCase().includes(q))
       .filter((slot) => {
-        const isFull = slot.availableSlots === 0
+        const isFull = getSlotAvailableCapacity(slot) === 0
         const isOpen = isParkingOpen(slot)
         const isOwnerClosed = !slot.isAvailable
         if (selectedFilter === 'open') return !isFull && isOpen && !isOwnerClosed
@@ -132,7 +133,7 @@ function FindParkingPage() {
   const handleConfirmBooking = async (durationMinutes, slotCount = 1, extras = {}) => {
     if (!selectedSlot || !currentUser) return
     const slot = selectedSlot
-    const { vehicleNumber = null, paymentMethod = 'upi' } = extras
+    const { vehicleNumber = null, paymentMethod = 'upi', vehicleType = null } = extras
 
     const booking = await createBooking({
       driverId: currentUser.id,
@@ -143,6 +144,7 @@ function FindParkingPage() {
       slotCount,
       vehicleNumber,
       paymentMethod,
+      vehicleType,
     })
 
     setShowBookingPanel(false)
