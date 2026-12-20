@@ -70,7 +70,6 @@ The following integrations are planned for the platform and are not yet implemen
 | State Management | Zustand |
 | Client-Side Routing | React Router v6 |
 | Map Integration | Leaflet + React-Leaflet |
-| Distance Calculation | Haversine formula (straight-line) |
 | Directions | Google Maps deep links |
 | Data Persistence | Browser localStorage |
 
