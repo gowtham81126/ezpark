@@ -36,7 +36,7 @@ function FindParkingPage() {
   const [locationError, setLocationError] = useState(null)
   const [locating, setLocating] = useState(false)
   const [routeDistances, setRouteDistances] = useState({})
-  const [selectedFilter, setSelectedFilter] = useState('all')
+  const [selectedFilter, setSelectedFilter] = useState('open')
   const [selectedCategory, setSelectedCategory] = useState(PARKING_CATEGORIES.REGULAR)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('distance')
@@ -98,19 +98,9 @@ function FindParkingPage() {
         const isOpen = isParkingOpen(slot)
         const isOwnerClosed = !slot.isAvailable
         if (selectedFilter === 'open') return !isFull && isOpen && !isOwnerClosed
-        if (selectedFilter === 'closed') return (!isOpen && !isFull) || isOwnerClosed
-        if (selectedFilter === 'full') return isFull
-        return true
+        return (!isOpen && !isFull) || isOwnerClosed
       })
   }, [parkingSlots, currentUser?.id, query, selectedFilter])
-
-  const counts = useMemo(
-    () => ({
-      regular: filteredSlots.filter((s) => getParkingCategory(s) === PARKING_CATEGORIES.REGULAR).length,
-      ev_charging: filteredSlots.filter((s) => getParkingCategory(s) === PARKING_CATEGORIES.EV_CHARGING).length,
-    }),
-    [filteredSlots]
-  )
 
   const visibleSlots = useMemo(() => {
     const dist = (s) => routeDistances[s.id]?.distance ?? 99999
@@ -263,7 +253,6 @@ function FindParkingPage() {
           {PARKING_CATEGORY_OPTIONS.map((option) => {
             const isSelected = selectedCategory === option.value
             const isEv = option.value === PARKING_CATEGORIES.EV_CHARGING
-            const count = counts[option.value]
             return (
               <button
                 key={option.value}
@@ -293,9 +282,6 @@ function FindParkingPage() {
                   <span className="block text-sm font-semibold">{option.label}</span>
                   <span className="mt-0.5 block text-xs opacity-80 truncate">{option.description}</span>
                 </div>
-                <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-slate-800 ring-1 ring-slate-200 tabular-nums">
-                  {count}
-                </span>
               </button>
             )
           })}
@@ -319,7 +305,7 @@ function FindParkingPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex flex-wrap items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/70">
-              {['all', 'open', 'closed', 'full'].map((filter) => (
+              {['open', 'closed'].map((filter) => (
                 <button
                   key={filter}
                   onClick={() => setSelectedFilter(filter)}
