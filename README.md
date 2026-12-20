@@ -106,7 +106,9 @@ EzPark/
 │   │   ├── RatingForm.jsx
 │   │   ├── RouteMap.jsx
 │   │   ├── SlotCard.jsx
-│   │   └── SlotPhotoGallery.jsx
+│   │   ├── SlotPhotoGallery.jsx
+│   │   ├── VehicleSlotsFields.jsx
+│   │   └── VehicleTypeBadge.jsx
 │   │
 │   ├── pages/
 │   │   ├── LandingPage.jsx
@@ -144,7 +146,8 @@ EzPark/
 │       ├── paymentCalculator.js
 │       ├── slotAvailabilityManager.js
 │       ├── timeAvailability.js
-│       └── userDatabase.js
+│       ├── userDatabase.js
+│       └── vehicleTypes.js
 │
 ├── public/
 │   ├── favicon.svg / favicon.png
