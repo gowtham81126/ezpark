@@ -4,8 +4,8 @@ import { userDatabase } from '../utils/userDatabase'
 import { useStore } from '../store/useStore'
 
 const AADHAAR_STEPS = [
-  'Verifying Aadhaar number',
-  'Checking UIDAI records',
+  'Verifying demo Aadhaar number',
+  'Checking mock records',
   'Creating your account',
 ]
 
@@ -197,7 +197,7 @@ function SignupPage() {
                 name="phoneNumber"
                 value={formData.phoneNumber}
                 onChange={handleChange}
-                placeholder="Enter 10-digit phone number"
+                placeholder="Enter mock phone number"
                 maxLength={10}
                 className="w-full px-4 py-2.5 border border-gray-300 rounded-r-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-sm"
               />
@@ -258,7 +258,7 @@ function SignupPage() {
               name="aadhaarNumber"
               value={formData.aadhaarNumber}
               onChange={(e) => setFormData({ ...formData, aadhaarNumber: e.target.value.replace(/[^0-9]/g, '').slice(0, 12) })}
-              placeholder="Enter 12-digit Aadhaar number"
+              placeholder="Enter mock Aadhaar number (12 digits)"
               inputMode="numeric"
               maxLength={12}
               disabled={verifying}
