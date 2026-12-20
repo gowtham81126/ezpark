@@ -70,7 +70,7 @@ The following integrations are planned for the platform and are not yet implemen
 | State Management | Zustand |
 | Client-Side Routing | React Router v6 |
 | Map Integration | Leaflet + React-Leaflet |
-| Directions | Google Maps deep links |
+| Directions | Google Maps |
 | Data Persistence | Browser localStorage |
 
 ---
