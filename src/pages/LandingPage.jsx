@@ -593,12 +593,12 @@ function LandingPage() {
                 className="relative bg-white/95 backdrop-blur-sm rounded-2xl border border-blue-100/90 p-7 shadow-sm hover:shadow-lg hover:border-blue-300 transition-all flex flex-col items-center text-center"
               >
                 <div className="flex items-center justify-between w-full mb-5">
-                  <span className="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-2.5 py-1 rounded-full">
-                    Step {step.number}
-                  </span>
                   <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 text-white flex items-center justify-center shadow-sm">
                     {step.icon}
                   </div>
+                  <span className="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-2.5 py-1 rounded-full">
+                    Step {step.number}
+                  </span>
                 </div>
                 <h3 className="text-lg font-bold text-slate-900 mb-2">{step.title}</h3>
                 <p className="text-slate-600 text-sm leading-relaxed">{step.description}</p>
