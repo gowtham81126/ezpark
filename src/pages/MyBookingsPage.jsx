@@ -11,7 +11,7 @@ import { userDatabase } from '../utils/userDatabase'
 import { getParkingCategory, resolveEffectiveHourlyRate } from '../utils/parkingCategories'
 import { groupBookings, bookingSlotCount, groupSlotCount } from '../utils/bookingGrouper'
 import { getOverstayData } from '../utils/overstayCalculator'
-import { PAYMENT_LABELS, formatClock, formatDuration, formatTime, money, prettyVehicle } from '../utils/formatters'
+import { PAYMENT_LABELS, formatClock, formatDuration, formatShortAddress, formatTime, money, prettyVehicle } from '../utils/formatters'
 
 function CopyOtpButton({ code }) {
   const [copied, setCopied] = useState(false)
@@ -275,7 +275,10 @@ function MyBookingsPage() {
     setCancelBookingId(null)
   }
 
-  const getSlotName = (slotId) => parkingSlots.find((s) => s.id === slotId)?.name || slotId
+  const getSlotName = (slotId) => {
+    const slot = parkingSlots.find((s) => s.id === slotId)
+    return slot ? formatShortAddress(slot.address || slot.name) : slotId
+  }
   const getSlotCategory = (slotId) => getParkingCategory(parkingSlots.find((s) => s.id === slotId))
 
   const renderSlotPhotoBanner = (slot) => {
@@ -349,8 +352,11 @@ function MyBookingsPage() {
         <div className="flex flex-col lg:flex-row gap-6">
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
-              <div>
+              <div className="min-w-0 flex-1">
                 <h3 className="font-bold text-slate-900 text-lg">{getSlotName(slotId)}</h3>
+                {slot?.address && (
+                  <p className="text-xs text-slate-500 mt-0.5" title={slot.address}>{slot.address}</p>
+                )}
                 <ParkingCategoryBadge category={getSlotCategory(slotId)} className="mt-2" />
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
@@ -465,8 +471,11 @@ function MyBookingsPage() {
         <div className="flex flex-col lg:flex-row gap-6">
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
-              <div>
+              <div className="min-w-0 flex-1">
                 <h3 className="font-bold text-slate-900 text-lg">{getSlotName(slotId)}</h3>
+                {slot?.address && (
+                  <p className="text-xs text-slate-500 mt-0.5" title={slot.address}>{slot.address}</p>
+                )}
                 <ParkingCategoryBadge category={getSlotCategory(slotId)} className="mt-2" />
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">

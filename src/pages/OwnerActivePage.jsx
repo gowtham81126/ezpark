@@ -9,7 +9,7 @@ import { getParkingCategory, resolveEffectiveHourlyRate } from '../utils/parking
 import { getOverstayData } from '../utils/overstayCalculator'
 import { groupBookings, bookingSlotCount, groupSlotCount } from '../utils/bookingGrouper'
 import { calculatePaymentBreakdown } from '../utils/paymentCalculator'
-import { formatClock, formatDuration, formatTime, money, prettyVehicle } from '../utils/formatters'
+import { formatClock, formatDuration, formatShortAddress, formatTime, money, prettyVehicle } from '../utils/formatters'
 
 const bookingGroupKey = (b) => `${b.slotId}:${b.driverId}`
 
@@ -62,7 +62,10 @@ function OwnerActivePage() {
   }, [activeBookings])
 
   const slotOf = (slotId) => parkingSlots.find((s) => s.id === slotId)
-  const getSlotName = (slotId) => slotOf(slotId)?.name || slotId
+  const getSlotName = (slotId) => {
+    const slot = slotOf(slotId)
+    return slot ? formatShortAddress(slot.address || slot.name) : slotId
+  }
   const getSlotCategory = (slotId) => getParkingCategory(slotOf(slotId))
   const getSlotHourlyRate = (slotId, vehicleType = null) => {
     const slot = slotOf(slotId)
@@ -103,8 +106,11 @@ function OwnerActivePage() {
         }`}
       >
         <div className="flex flex-wrap items-start justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
-          <div>
+          <div className="min-w-0 flex-1">
             <h3 className="font-bold text-lg text-slate-900">{getSlotName(slotId)}</h3>
+            {slotOf(slotId)?.address && (
+              <p className="text-xs text-slate-500 mt-0.5" title={slotOf(slotId).address}>{slotOf(slotId).address}</p>
+            )}
             <ParkingCategoryBadge category={getSlotCategory(slotId)} className="mt-2" />
           </div>
           <div className="flex items-center gap-2">

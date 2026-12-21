@@ -7,7 +7,7 @@ import InvoiceScreen from '../components/InvoiceScreen'
 import VehicleTypeBadge from '../components/VehicleTypeBadge'
 import { groupBookings } from '../utils/bookingGrouper'
 import { calculatePaymentBreakdown } from '../utils/paymentCalculator'
-import { formatDateTime, money } from '../utils/formatters'
+import { formatDateTime, formatShortAddress, money } from '../utils/formatters'
 
 const STATUS_BADGE = {
   [BookingStatus.CONFIRMED]: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -48,7 +48,10 @@ function BookingHistoryPage() {
   }, [myBookings, historySort])
 
   const slotOf = (slotId) => parkingSlots.find((s) => s.id === slotId)
-  const getSlotName = (slotId) => slotOf(slotId)?.name || slotId
+  const getSlotName = (slotId) => {
+    const slot = slotOf(slotId)
+    return slot ? formatShortAddress(slot.address || slot.name) : slotId
+  }
   const billOf = (b) => calculatePaymentBreakdown(b, slotOf(b.slotId)).total
 
   const totalSpent = useMemo(

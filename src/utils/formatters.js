@@ -53,3 +53,53 @@ export const startOfToday = () => {
   d.setHours(0, 0, 0, 0)
   return d.getTime()
 }
+
+const INDIAN_STATES = [
+  'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa',
+  'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala',
+  'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland',
+  'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura',
+  'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Delhi', 'Jammu and Kashmir',
+  'Ladakh', 'Chandigarh', 'Puducherry', 'Andaman and Nicobar', 'Lakshadweep',
+  'Dadra and Nagar Haveli and Daman and Diu',
+]
+
+export function formatShortAddress(address) {
+  if (!address) return ''
+  const parts = address.split(',').map((s) => s.trim()).filter(Boolean)
+  if (parts.length <= 2) return address
+
+  const pincode = parts.find((p) => /^\d{6}$/.test(p)) || ''
+  const noPin = parts.filter(
+    (p) =>
+      p !== 'India' &&
+      !/^\d{6}$/.test(p) &&
+      !/metropolitan|district|municipal/i.test(p)
+  )
+
+  const cityRevIdx = [...noPin].reverse().findIndex(
+    (p) => !INDIAN_STATES.includes(p) && !/metropolitan|district/i.test(p)
+  )
+  if (cityRevIdx === -1) return address
+  const cityIndex = noPin.length - 1 - cityRevIdx
+  const city = noPin[cityIndex]
+  const beforeCity = noPin.slice(0, cityIndex)
+  if (!beforeCity.length) return address
+
+  const street = (beforeCity[0] || '').replace(/\bStreet\b/g, 'St')
+  let locality = (beforeCity.length > 1 ? beforeCity[beforeCity.length - 1] : '')
+    .replace(/^(Ward|Zone)\s*\d+\s*/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  const nagarMatch = /^(.*?)\bNagar$/i.exec(locality)
+  if (nagarMatch) {
+    const pre = nagarMatch[1].trim().split(/\s+/).filter(Boolean)
+    if (pre.length > 1) {
+      locality = pre.map((w) => w.replace(/\./g, '').charAt(0).toUpperCase()).join('') + ' Nagar'
+    }
+  }
+
+  const result = [street, locality, city].filter(Boolean).join(', ')
+  return pincode ? `${result} - ${pincode}` : result
+}

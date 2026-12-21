@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
+import { formatShortAddress } from '../utils/formatters'
 
 function SlotPhotoGallery({ photos, title, onClose }) {
   const [index, setIndex] = useState(0)
@@ -31,7 +32,7 @@ function SlotPhotoGallery({ photos, title, onClose }) {
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 flex-shrink-0">
           <div>
-            <h3 className="font-bold text-slate-900">{title || 'Parking Space Photos'}</h3>
+            <h3 className="font-bold text-slate-900">{title ? formatShortAddress(title) : 'Parking Space Photos'}</h3>
             <p className="text-xs text-slate-500">{index + 1} / {photos.length}</p>
           </div>
           <button

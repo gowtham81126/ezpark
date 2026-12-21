@@ -5,6 +5,7 @@ import ConfirmedBookingCard from '../components/ConfirmedBookingCard'
 import VehicleTypeBadge from '../components/VehicleTypeBadge'
 import { userDatabase } from '../utils/userDatabase'
 import { groupBookings, groupSlotCount } from '../utils/bookingGrouper'
+import { formatShortAddress } from '../utils/formatters'
 
 const bookingGroupKey = (b) => `${b.slotId}:${b.driverId}`
 
@@ -24,7 +25,7 @@ function OwnerConfirmedPage() {
 
   const getSlotName = (slotId) => {
     const slot = parkingSlots.find((s) => s.id === slotId)
-    return slot?.name || slotId
+    return slot ? formatShortAddress(slot.address || slot.name) : slotId
   }
 
   // Fetch driver details for confirmed bookings

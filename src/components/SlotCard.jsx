@@ -23,6 +23,7 @@ import {
   getVehicleParkingPrice,
   hasDifferentVehiclePrices,
 } from '../utils/vehicleTypes'
+import { formatShortAddress } from '../utils/formatters'
 
 function SlotCard({ slot, view, onBook, calculatedDistance }) {
   const { toggleSlotAvailability, removeEntireLocation } = useStore()
@@ -31,6 +32,7 @@ function SlotCard({ slot, view, onBook, calculatedDistance }) {
   const [showPhotos, setShowPhotos] = useState(false)
   const [editing, setEditing] = useState(false)
   const [confirmRemove, setConfirmRemove] = useState(false)
+  const [confirmClose, setConfirmClose] = useState(false)
 
   const isAvailable = slot.isAvailable
   const totalCapacity = getSlotTotalCapacity(slot)
@@ -106,9 +108,9 @@ function SlotCard({ slot, view, onBook, calculatedDistance }) {
     <div className="p-4 flex-1 flex flex-col gap-3">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
         <div className="min-w-0">
-          <h3 className="font-bold text-slate-900 text-base truncate" title={slot.name}>{slot.name}</h3>
-          {slot.address && slot.address !== slot.name && (
-            <p className="truncate text-xs text-slate-500 mt-0.5">{slot.address}</p>
+          <h3 className="font-bold text-slate-900 text-base truncate" title={slot.address || slot.name}>{formatShortAddress(slot.address || slot.name)}</h3>
+          {slot.address && (
+            <p className="text-xs text-slate-500 mt-0.5" title={slot.address}>{slot.address}</p>
           )}
         </div>
         <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md">
@@ -237,6 +239,14 @@ function SlotCard({ slot, view, onBook, calculatedDistance }) {
     await toggleSlotAvailability(slot.id)
   }
 
+  const handleCloseClick = () => {
+    if (isAvailable) {
+      setConfirmClose(true)
+    } else {
+      handleToggleAvailability()
+    }
+  }
+
   const handleRemoveLocation = () => {
     setRemoveError(null)
     setConfirmRemove(false)
@@ -255,7 +265,7 @@ function SlotCard({ slot, view, onBook, calculatedDistance }) {
         <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
-            onClick={handleToggleAvailability}
+            onClick={handleCloseClick}
             aria-label={isAvailable ? `Close ${slot.name} to new bookings` : `Open ${slot.name} for bookings`}
             className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
               isAvailable
@@ -297,6 +307,40 @@ function SlotCard({ slot, view, onBook, calculatedDistance }) {
 
       <EditSlotDialog slot={slot} open={editing} onClose={() => setEditing(false)} />
 
+      {confirmClose && createPortal(
+        <div
+          className="fixed inset-0 z-50 flex justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm"
+          onClick={() => setConfirmClose(false)}
+        >
+          <div
+            className="my-auto w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-lg font-bold text-slate-900">Close this space?</h3>
+            <p className="mt-1.5 text-sm text-slate-600">
+              &ldquo;{formatShortAddress(slot.address || slot.name)}&rdquo; will stop accepting new bookings until you reopen it. Existing bookings are not affected.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmClose(false)}
+                className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"
+              >
+                Keep open
+              </button>
+              <button
+                type="button"
+                onClick={() => { setConfirmClose(false); handleToggleAvailability() }}
+                className="rounded-xl bg-slate-700 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+              >
+                Close space
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
       {confirmRemove && createPortal(
         <div
           className="fixed inset-0 z-50 flex justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm"
@@ -308,7 +352,7 @@ function SlotCard({ slot, view, onBook, calculatedDistance }) {
           >
             <h3 className="text-lg font-bold text-slate-900">Remove this space?</h3>
             <p className="mt-1.5 text-sm text-slate-600">
-              &ldquo;{slot.name}&rdquo; will be taken off EzPark. Past bookings stay in your history.
+              &ldquo;{formatShortAddress(slot.address || slot.name)}&rdquo; will be taken off EzPark. Past bookings stay in your history.
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button

@@ -7,7 +7,7 @@ import ParkingCategoryBadge from './ParkingCategoryBadge'
 import SlotPhotoGallery from './SlotPhotoGallery'
 import { VehicleTypeIcon } from './VehicleTypeBadge'
 import { getEvChargingLabel, getEvChargerTypeLabel, isEvChargingSlot, resolveEffectiveHourlyRate } from '../utils/parkingCategories'
-import { normalizeVehicle, prettyVehicle } from '../utils/formatters'
+import { formatShortAddress, normalizeVehicle, prettyVehicle } from '../utils/formatters'
 import {
   VEHICLE_TYPES,
   VEHICLE_TYPE_META,
@@ -201,12 +201,12 @@ function BookingPanel({ slot, onConfirm, onCancel }) {
             {/* Slot Info */}
             <div className="bg-gradient-to-br from-blue-50/90 to-slate-50 border border-blue-200/70 rounded-xl p-4 mb-4">
               <div className="flex items-start justify-between gap-2">
-                <p className="font-bold text-slate-900 text-base">{slot.name}</p>
+                <p className="font-bold text-slate-900 text-base">{formatShortAddress(slot.address || slot.name)}</p>
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
                   <span className="text-amber-400">★</span> {Number(ownerRating) > 0 ? ownerRating : 'New'}
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-slate-600 mt-0.5">{slot.address}</p>
+              <p className="text-xs sm:text-sm text-slate-600 mt-0.5" title={slot.address}>{slot.address}</p>
               {ownerName && (
                 <p className="text-xs sm:text-sm text-slate-600 mt-1.5">
                   <span className="text-slate-400">Owner:</span>{' '}

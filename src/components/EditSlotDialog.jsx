@@ -14,7 +14,6 @@ function EditSlotDialog({ slot, open, onClose }) {
   const updateParkingSlotDetails = useStore((s) => s.updateParkingSlotDetails)
   const isEv = isEvChargingSlot(slot)
   const initialDraft = draftVehiclesFromSlot(slot)
-  const [name, setName] = useState(slot.name)
   const [vehicleMode, setVehicleMode] = useState(initialDraft.mode)
   const [twoTotal, setTwoTotal] = useState(initialDraft.twoTotal)
   const [twoPrice, setTwoPrice] = useState(initialDraft.twoPrice)
@@ -27,7 +26,6 @@ function EditSlotDialog({ slot, open, onClose }) {
   useEffect(() => {
     if (!open) return
     const nextDraft = draftVehiclesFromSlot(slot)
-    setName(slot.name)
     setVehicleMode(nextDraft.mode)
     setTwoTotal(nextDraft.twoTotal)
     setTwoPrice(nextDraft.twoPrice)
@@ -46,7 +44,6 @@ function EditSlotDialog({ slot, open, onClose }) {
     const needFour = vehicleMode === VEHICLE_MODE.BOTH || vehicleMode === VEHICLE_MODE.FOUR_WHEELER
     const ev = parseFloat(evRate)
 
-    if (!name.trim()) return setError('Location name is required')
     if (needTwo) {
       if (!(parseInt(twoTotal, 10) > 0)) return setError('Two-wheeler slots must be greater than 0')
       if (!(parseFloat(twoPrice) > 0)) return setError('Two-wheeler rate must be greater than 0')
@@ -67,7 +64,7 @@ function EditSlotDialog({ slot, open, onClose }) {
     })
 
     const result = await updateParkingSlotDetails(slot.id, {
-      name: name.trim(),
+      name: slot.name,
       price,
       totalSlots,
       vehicles,
@@ -107,18 +104,6 @@ function EditSlotDialog({ slot, open, onClose }) {
         </div>
 
         <form onSubmit={save} className="space-y-4">
-          <div>
-            <label htmlFor={`name-${slot.id}`} className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
-              Location name
-            </label>
-            <input
-              id={`name-${slot.id}`}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-
           <VehicleSlotsFields
             mode={vehicleMode}
             onModeChange={(nextMode) => {

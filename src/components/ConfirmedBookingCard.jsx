@@ -5,7 +5,7 @@ import ParkingCategoryBadge from './ParkingCategoryBadge'
 import VehicleTypeBadge from './VehicleTypeBadge'
 import { userDatabase } from '../utils/userDatabase'
 import { bookingSlotCount } from '../utils/bookingGrouper'
-import { PAYMENT_LABELS, formatDuration, formatTime, prettyVehicle } from '../utils/formatters'
+import { PAYMENT_LABELS, formatDuration, formatShortAddress, formatTime, prettyVehicle } from '../utils/formatters'
 
 function ConfirmedBookingCard({ bookings, onVerified }) {
   const parkingSlots = useStore((s) => s.parkingSlots)
@@ -33,7 +33,7 @@ function ConfirmedBookingCard({ bookings, onVerified }) {
   }, [driverId])
 
   const slot = parkingSlots.find((s) => s.id === slotId)
-  const slotName = slot?.name || slotId
+  const slotName = formatShortAddress(slot?.address || slot?.name || slotId)
 
   const handleOpenCancelModal = (bookingId) => {
     setCancelBookingId(bookingId)
@@ -74,8 +74,11 @@ function ConfirmedBookingCard({ bookings, onVerified }) {
   return (
     <div className="bg-white/95 backdrop-blur-sm border border-slate-200/90 border-l-4 border-l-emerald-500 rounded-2xl p-5 sm:p-6 shadow-sm">
       <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
-        <div>
+        <div className="min-w-0 flex-1">
           <h3 className="font-bold text-slate-900 text-lg">{slotName}</h3>
+          {slot?.address && (
+            <p className="text-xs text-slate-500 mt-0.5" title={slot.address}>{slot.address}</p>
+          )}
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
             {driver?.name || 'Driver'} &middot; {totalSlots} slot{totalSlots === 1 ? '' : 's'}
           </p>

@@ -6,7 +6,7 @@ import VehicleTypeBadge from './VehicleTypeBadge'
 import { userDatabase } from '../utils/userDatabase'
 import { useStore } from '../store/useStore'
 import { getEvChargingLabel, getEvChargerTypeLabel } from '../utils/parkingCategories'
-import { PAYMENT_LABELS, formatDateTime, formatDuration, prettyVehicle } from '../utils/formatters'
+import { PAYMENT_LABELS, formatDateTime, formatDuration, formatShortAddress, prettyVehicle } from '../utils/formatters'
 
 function InvoiceScreen({ booking, breakdown, onClose, onContinue, userType, continueLabel }) {
   const navigate = useNavigate()
@@ -52,7 +52,10 @@ function InvoiceScreen({ booking, breakdown, onClose, onContinue, userType, cont
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wider text-blue-100">EzPark receipt</p>
-            <h2 className="mt-1 truncate text-xl font-bold">{slot?.name ?? 'Parking session'}</h2>
+            <h2 className="mt-1 truncate text-xl font-bold">{slot ? formatShortAddress(slot.address || slot.name) : 'Parking session'}</h2>
+            {slot?.address && (
+              <p className="text-xs text-blue-100/80 mt-0.5" title={slot.address}>{slot.address}</p>
+            )}
             <p className="text-xs text-blue-100/80 mt-0.5 font-mono">Booking ID: {booking.id}</p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">

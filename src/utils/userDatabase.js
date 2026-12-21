@@ -83,8 +83,8 @@ const SAMPLE_PARKING_SLOTS = [
     id: 'seed-samuel-chennai-t-nagar',
     ownerPhone: '9876500002',
     slot: {
-      name: 'T Nagar Parking',
-      address: 'Usman Road, T Nagar, Chennai',
+      name: 'Usman Road, T Nagar, Chennai - 600017',
+      address: 'Usman Road, T Nagar, Chennai, Tamil Nadu, 600017, India',
       price: 15,
       distance: 0,
       isAvailable: true,
@@ -116,8 +116,8 @@ const SAMPLE_PARKING_SLOTS = [
     id: 'seed-david-chennai-egmore',
     ownerPhone: '9876500005',
     slot: {
-      name: 'Egmore Parking',
-      address: 'Esplanade Metro Station Area, Egmore, Chennai',
+      name: 'Esplanade Metro Station Area, Egmore, Chennai - 600008',
+      address: 'Esplanade Metro Station Area, Egmore, Chennai, Tamil Nadu, 600008, India',
       price: 20,
       distance: 0,
       isAvailable: true,
@@ -153,8 +153,8 @@ const SAMPLE_PARKING_SLOTS = [
     id: 'seed-ajay-chennai-anna-nagar',
     ownerPhone: '9876500003',
     slot: {
-      name: 'Anna Nagar EV Parking',
-      address: 'Anna Nagar 2nd Avenue, Chennai',
+      name: 'Anna Nagar 2nd Avenue, Chennai - 600040',
+      address: 'Anna Nagar 2nd Avenue, Chennai, Tamil Nadu, 600040, India',
       price: 15,
       distance: 0,
       isAvailable: true,
@@ -187,8 +187,8 @@ const SAMPLE_PARKING_SLOTS = [
     id: 'seed-dan-chennai-velachery',
     ownerPhone: '9876500004',
     slot: {
-      name: 'Velachery EV Parking',
-      address: 'Velachery Main Road, Chennai',
+      name: 'Velachery Main Road, Chennai - 600042',
+      address: 'Velachery Main Road, Chennai, Tamil Nadu, 600042, India',
       price: 20,
       distance: 0,
       isAvailable: true,
@@ -409,10 +409,12 @@ export const userDatabase = {
             nextAvailableSlots = two.available + four.available
           }
 
-          if (existing.name !== sample.slot.name || evChargingChanged || priceChanged || photosChanged || missingVehicles) {
+          const addressChanged = existing.address !== sample.slot.address
+          if (existing.name !== sample.slot.name || evChargingChanged || priceChanged || photosChanged || missingVehicles || addressChanged) {
             slots[existingIndex] = {
               ...existing,
               name: sample.slot.name,
+              address: sample.slot.address,
               price: sample.slot.price,
               evCharging: sampleEvCharging,
               photos: sample.slot.photos ?? existing.photos,

@@ -8,7 +8,7 @@ import VehicleTypeBadge from '../components/VehicleTypeBadge'
 import { groupBookings } from '../utils/bookingGrouper'
 import { userDatabase } from '../utils/userDatabase'
 import { calculatePaymentBreakdown } from '../utils/paymentCalculator'
-import { formatDateTime, money } from '../utils/formatters'
+import { formatDateTime, formatShortAddress, money } from '../utils/formatters'
 
 const bookingGroupKey = (b) => `${b.slotId}:${b.driverId}`
 
@@ -63,7 +63,10 @@ function OwnerBookingHistoryPage() {
   }, [otherBookings])
 
   const slotOf = (slotId) => parkingSlots.find((s) => s.id === slotId)
-  const getSlotName = (slotId) => slotOf(slotId)?.name || slotId
+  const getSlotName = (slotId) => {
+    const slot = slotOf(slotId)
+    return slot ? formatShortAddress(slot.address || slot.name) : slotId
+  }
   const driverName = (id) => driverNames[id] || 'Driver'
   const billOf = (b) => calculatePaymentBreakdown(b, slotOf(b.slotId)).total
 
