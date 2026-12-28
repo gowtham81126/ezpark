@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useStore, BookingStatus } from '../store/useStore'
 import { sumBills } from '../utils/paymentCalculator'
 import { moneyShort } from '../utils/formatters'
@@ -52,17 +52,6 @@ function DriverDashboard() {
       badgeCount: current.length,
       badgeClass: hasOverstaying ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white',
     },
-    {
-      icon: (
-        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      ),
-      iconBg: 'bg-indigo-50 text-indigo-600 ring-indigo-100',
-      title: 'Booking History',
-      subtitle: 'Past and completed bookings',
-      path: '/booking-history',
-    },
   ]
 
   return (
@@ -91,12 +80,6 @@ function DriverDashboard() {
               Find the perfect parking spot near you
             </p>
           </div>
-          <Link
-            to="/find-parking"
-            className="self-start sm:self-auto px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 shadow-sm transition-all inline-flex items-center gap-2"
-          >
-            Find Parking
-          </Link>
         </div>
 
         {/* Driver Stats */}
@@ -121,7 +104,7 @@ function DriverDashboard() {
         </div>
 
         {/* Navigation Menu Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {menuCards.map((card) => (
             <button
               key={card.path}

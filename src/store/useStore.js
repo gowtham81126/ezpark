@@ -7,6 +7,7 @@ import { calculatePaymentBreakdown, formatPaymentAmount } from '../utils/payment
 import { calculateOvertimeRates } from '../utils/overstayCalculator'
 import { userDatabase } from '../utils/userDatabase'
 import { PARKING_CATEGORIES, getParkingCategory, resolveEffectiveHourlyRate } from '../utils/parkingCategories'
+import { normalizeVehicle } from '../utils/formatters'
 import {
   VEHICLE_TYPES,
   getSlotAvailableCapacity,
@@ -498,8 +499,27 @@ const useStore = create((set, get) => ({
     paymentMethod = 'upi',
     vehicleType = null,
   }) => {
-    const { addSystemLog, parkingSlots } = get()
+    const { addSystemLog, parkingSlots, bookings } = get()
     const count = Math.max(1, Math.floor(slotCount) || 1)
+
+    // A vehicle number can only have one live booking at a time
+    const normalizedVehicle = normalizeVehicle(vehicleNumber)
+    if (normalizedVehicle) {
+      const vehicleConflict = (bookings || []).find(
+        (b) =>
+          normalizeVehicle(b.vehicleNumber) === normalizedVehicle &&
+          [BookingStatus.CONFIRMED, BookingStatus.ACTIVE, BookingStatus.OVERSTAYING].includes(b.status)
+      )
+      if (vehicleConflict) {
+        console.error(`[Store] ❌ Vehicle ${normalizedVehicle} already has an active booking`)
+        addSystemLog({
+          type: 'error',
+          message: `Booking failed: Vehicle ${normalizedVehicle} already has an active booking`,
+          details: { slotId, vehicleNumber: normalizedVehicle, existingBookingId: vehicleConflict.id }
+        })
+        return null
+      }
+    }
 
     // Check if slot has available slots
     const slot = parkingSlots.find((s) => s.id === slotId)

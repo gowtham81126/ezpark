@@ -49,39 +49,15 @@ function OwnerDashboard() {
     {
       icon: (
         <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
         </svg>
       ),
       iconBg: 'bg-emerald-50 text-emerald-600 ring-emerald-100',
-      title: 'Confirmed Bookings',
-      subtitle: 'Drivers waiting for entry OTP',
-      path: '/owner-confirmed',
-      badgeCount: confirmedBookingCount,
-      badgeClass: 'bg-emerald-600 text-white',
-    },
-    {
-      icon: (
-        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      ),
-      iconBg: 'bg-sky-50 text-sky-600 ring-sky-100',
-      title: 'Active Sessions',
-      subtitle: 'Drivers currently parked',
-      path: '/owner-active',
-      badgeCount: activeSessionCount,
-      badgeClass: hasOverstaying ? 'bg-red-600 text-white' : 'bg-blue-600 text-white',
-    },
-    {
-      icon: (
-        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-        </svg>
-      ),
-      iconBg: 'bg-indigo-50 text-indigo-600 ring-indigo-100',
-      title: 'Booking History',
-      subtitle: 'Past and completed bookings',
-      path: '/owner-booking-history',
+      title: 'Bookings',
+      subtitle: 'Confirmed bookings and active sessions',
+      path: '/owner-bookings',
+      badgeCount: confirmedBookingCount + activeSessionCount,
+      badgeClass: hasOverstaying ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white',
     },
   ]
 

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useStore } from '../store/useStore'
+import { useStore, BookingStatus } from '../store/useStore'
 import SlotCard from '../components/SlotCard'
 import BookingPanel from '../components/BookingPanel'
 import { isParkingOpen } from '../utils/timeAvailability'
@@ -14,6 +14,7 @@ import {
   resolveEffectiveHourlyRate,
 } from '../utils/parkingCategories'
 import { getSlotAvailableCapacity } from '../utils/vehicleTypes'
+import { normalizeVehicle } from '../utils/formatters'
 
 function formatDistanceText(routeData) {
   if (!routeData || routeData.distance === null) return 'Distance unavailable'
@@ -25,6 +26,7 @@ function FindParkingPage() {
   const navigate = useNavigate()
   const currentUser = useStore((s) => s.currentUser)
   const parkingSlots = useStore((s) => s.parkingSlots)
+  const bookings = useStore((s) => s.bookings)
   const addNotification = useStore((s) => s.addNotification)
   const createBooking = useStore((s) => s.createBooking)
   const updateCurrentUser = useStore((s) => s.updateCurrentUser)
@@ -124,6 +126,28 @@ function FindParkingPage() {
     if (!selectedSlot || !currentUser) return
     const slot = selectedSlot
     const { vehicleNumber = null, paymentMethod = 'upi', vehicleType = null } = extras
+
+    const normalizedVehicle = normalizeVehicle(vehicleNumber)
+    const vehicleConflict = normalizedVehicle
+      ? (bookings || []).find(
+          (b) =>
+            normalizeVehicle(b.vehicleNumber) === normalizedVehicle &&
+            [BookingStatus.CONFIRMED, BookingStatus.ACTIVE, BookingStatus.OVERSTAYING].includes(b.status)
+        )
+      : null
+    if (vehicleConflict) {
+      addNotification({
+        title: 'Vehicle Already Booked',
+        message: `This vehicle already has an active booking. You can book again once it is cancelled or completed.`,
+        type: 'error',
+        timestamp: new Date().toISOString(),
+        forRole: 'driver',
+        forUserId: currentUser.id,
+      })
+      setShowBookingPanel(false)
+      setSelectedSlot(null)
+      return
+    }
 
     const booking = await createBooking({
       driverId: currentUser.id,

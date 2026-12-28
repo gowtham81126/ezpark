@@ -19,6 +19,7 @@ import FindParkingPage from './pages/FindParkingPage'
 import MyBookingsPage from './pages/MyBookingsPage'
 import BookingHistoryPage from './pages/BookingHistoryPage'
 import OwnerBookingHistoryPage from './pages/OwnerBookingHistoryPage'
+import OwnerBookingsPage from './pages/OwnerBookingsPage'
 import OwnerConfirmedPage from './pages/OwnerConfirmedPage'
 import OwnerActivePage from './pages/OwnerActivePage'
 import OwnerLocationsPage from './pages/OwnerLocationsPage'
@@ -156,6 +157,10 @@ function App() {
           <Route
             path="/owner-booking-history"
             element={isLoggedIn ? <ErrorBoundary><OwnerBookingHistoryPage /></ErrorBoundary> : <Navigate to="/" />}
+          />
+          <Route
+            path="/owner-bookings"
+            element={isLoggedIn ? <ErrorBoundary><OwnerBookingsPage /></ErrorBoundary> : <Navigate to="/" />}
           />
           <Route
             path="/owner-confirmed"
