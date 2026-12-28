@@ -350,7 +350,7 @@ function FindParkingPage() {
               aria-label="Sort spaces"
               className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="distance">Nearest first</option>
+              <option value="distance">Default</option>
               <option value="price">Lowest price</option>
               <option value="rating">Top rated</option>
             </select>

@@ -45,20 +45,12 @@ function MainScreen() {
               Find Parking
             </button>
 
-            {/* Secondary Button - List My Space */}
-            <button
-              onClick={() => navigate('/create-slot')}
-              className="w-full max-w-xs mx-auto block py-4 px-8 bg-white text-blue-600 border-2 border-blue-600 rounded-xl font-semibold text-lg shadow-md hover:bg-blue-50 hover:shadow-lg transition-all"
-            >
-              List My Space
-            </button>
-
-            {/* Tertiary Button - Manage My Spaces */}
+            {/* Secondary Button - My Space */}
             <button
               onClick={() => navigate('/owner')}
-              className="w-full max-w-xs mx-auto block py-4 px-8 bg-gray-100 text-gray-700 rounded-xl font-semibold text-lg shadow-md hover:bg-gray-200 hover:shadow-lg transition-all"
+              className="w-full max-w-xs mx-auto block py-4 px-8 bg-white text-blue-600 border-2 border-blue-600 rounded-xl font-semibold text-lg shadow-md hover:bg-blue-50 hover:shadow-lg transition-all"
             >
-              Manage My Spaces
+              My Space
             </button>
           </div>
         </div>
