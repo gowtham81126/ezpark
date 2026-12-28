@@ -11,13 +11,24 @@ function VehicleTypeRow({
   priceError,
   idPrefix,
   maxTotal = null,
+  occupied = null,
+  hideSlots = false,
 }) {
   const meta = VEHICLE_TYPE_META[vehicleType]
   const isTwo = vehicleType === VEHICLE_TYPES.TWO_WHEELER
   const totalNum = parseInt(total, 10) || 0
+  const hasOccupied = occupied != null
+  const availNum = hasOccupied ? Math.max(0, totalNum - occupied) : totalNum
+  const minTotal = hasOccupied ? Math.max(1, occupied) : 1
   const step = (delta) => {
-    const next = Math.min(maxTotal ?? Infinity, Math.max(1, totalNum + delta))
+    const next = Math.min(maxTotal ?? Infinity, Math.max(minTotal, totalNum + delta))
     onTotalChange(String(next))
+  }
+  const handleTotalInput = (e) => {
+    const v = e.target.value
+    if (!hasOccupied) return onTotalChange(v)
+    if (v === '') return onTotalChange('')
+    onTotalChange(String((parseInt(v, 10) || 0) + occupied))
   }
 
   return (
@@ -34,7 +45,8 @@ function VehicleTypeRow({
         <span className="text-xs text-slate-500">Suggested: ₹{meta.suggestedRate}/hr</span>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className={hideSlots ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3'}>
+        {!hideSlots && (
         <div>
           <label
             htmlFor={`${idPrefix}-${vehicleType}-slots`}
@@ -47,7 +59,7 @@ function VehicleTypeRow({
               <button
                 type="button"
                 aria-label="Decrease slots"
-                disabled={totalNum <= 1}
+                disabled={totalNum <= minTotal}
                 onClick={() => step(-1)}
                 className="px-3 py-2.5 text-blue-600 hover:bg-blue-50 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
               >
@@ -58,10 +70,10 @@ function VehicleTypeRow({
               <input
                 id={`${idPrefix}-${vehicleType}-slots`}
                 type="number"
-                min="1"
-                max={maxTotal}
-                value={total}
-                onChange={(e) => onTotalChange(e.target.value)}
+                min={hasOccupied ? Math.max(0, minTotal - occupied) : 1}
+                max={hasOccupied && maxTotal != null ? Math.max(0, maxTotal - occupied) : maxTotal}
+                value={total === '' ? '' : String(availNum)}
+                onChange={handleTotalInput}
                 className="w-full min-w-0 flex-1 border-0 text-center text-sm font-semibold text-slate-800 focus:outline-none focus:ring-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               />
               <button
@@ -91,6 +103,7 @@ function VehicleTypeRow({
           )}
           {totalError && <p className="mt-1 text-xs text-red-600 font-medium">{totalError}</p>}
         </div>
+        )}
 
         <div>
           <label
@@ -137,12 +150,16 @@ function VehicleSlotsFields({
   idPrefix = 'vf',
   twoMax = null,
   fourMax = null,
+  twoOccupied = null,
+  fourOccupied = null,
+  priceOnly = false,
 }) {
   const showTwo = mode === VEHICLE_MODE.BOTH || mode === VEHICLE_MODE.TWO_WHEELER
   const showFour = mode === VEHICLE_MODE.BOTH || mode === VEHICLE_MODE.FOUR_WHEELER
 
   return (
     <div className="space-y-3">
+      {!priceOnly && (
       <div>
         <label className="block text-sm font-semibold text-slate-800 mb-2">
           Vehicle Types &amp; Pricing <span className="text-red-500">*</span>
@@ -168,6 +185,7 @@ function VehicleSlotsFields({
           })}
         </div>
       </div>
+      )}
 
       {showTwo && (
         <VehicleTypeRow
@@ -180,6 +198,8 @@ function VehicleSlotsFields({
           priceError={errors.twoPrice}
           idPrefix={idPrefix}
           maxTotal={twoMax}
+          occupied={twoOccupied}
+          hideSlots={priceOnly}
         />
       )}
 
@@ -194,6 +214,8 @@ function VehicleSlotsFields({
           priceError={errors.fourPrice}
           idPrefix={idPrefix}
           maxTotal={fourMax}
+          occupied={fourOccupied}
+          hideSlots={priceOnly}
         />
       )}
     </div>

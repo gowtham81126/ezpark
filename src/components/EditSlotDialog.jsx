@@ -3,41 +3,27 @@ import { createPortal } from 'react-dom'
 import { useStore } from '../store/useStore'
 import { isEvChargingSlot } from '../utils/parkingCategories'
 import VehicleSlotsFields from './VehicleSlotsFields'
-import { VEHICLE_MODE, buildVehiclesPayload, draftVehiclesFromSlot, hasVehicleSplit, getSlotTotalCapacity } from '../utils/vehicleTypes'
-import AvailabilityPicker, {
-  buildAvailability,
-  draftFromAvailability,
-  isCustomRangeValid,
-} from './AvailabilityPicker'
+import { VEHICLE_MODE, buildVehiclesPayload, draftVehiclesFromSlot } from '../utils/vehicleTypes'
 
 function EditSlotDialog({ slot, open, onClose }) {
   const updateParkingSlotDetails = useStore((s) => s.updateParkingSlotDetails)
   const isEv = isEvChargingSlot(slot)
-  const createdMaxTotal = slot.maxTotalSlots ?? getSlotTotalCapacity(slot)
-  const createdMaxTwo = slot.maxVehicleTotals?.two_wheeler
-    ?? (hasVehicleSplit(slot) ? slot.vehicles.two_wheeler?.total ?? 0 : createdMaxTotal)
-  const createdMaxFour = slot.maxVehicleTotals?.four_wheeler
-    ?? (hasVehicleSplit(slot) ? slot.vehicles.four_wheeler?.total ?? 0 : createdMaxTotal)
   const initialDraft = draftVehiclesFromSlot(slot)
-  const [vehicleMode, setVehicleMode] = useState(initialDraft.mode)
-  const [twoTotal, setTwoTotal] = useState(initialDraft.twoTotal)
+  const mode = initialDraft.mode
+  const needTwo = mode === VEHICLE_MODE.BOTH || mode === VEHICLE_MODE.TWO_WHEELER
+  const needFour = mode === VEHICLE_MODE.BOTH || mode === VEHICLE_MODE.FOUR_WHEELER
+
   const [twoPrice, setTwoPrice] = useState(initialDraft.twoPrice)
-  const [fourTotal, setFourTotal] = useState(initialDraft.fourTotal)
   const [fourPrice, setFourPrice] = useState(initialDraft.fourPrice)
   const [evRate, setEvRate] = useState(String(slot.evCharging?.hourlyRate ?? ''))
-  const [availability, setAvailability] = useState(() => draftFromAvailability(slot.availability))
   const [error, setError] = useState(null)
 
   useEffect(() => {
     if (!open) return
     const nextDraft = draftVehiclesFromSlot(slot)
-    setVehicleMode(nextDraft.mode)
-    setTwoTotal(nextDraft.twoTotal)
     setTwoPrice(nextDraft.twoPrice)
-    setFourTotal(nextDraft.fourTotal)
     setFourPrice(nextDraft.fourPrice)
     setEvRate(String(slot.evCharging?.hourlyRate ?? ''))
-    setAvailability(draftFromAvailability(slot.availability))
     setError(null)
   }, [open, slot])
 
@@ -45,27 +31,16 @@ function EditSlotDialog({ slot, open, onClose }) {
 
   const save = async (e) => {
     e.preventDefault()
-    const needTwo = vehicleMode === VEHICLE_MODE.BOTH || vehicleMode === VEHICLE_MODE.TWO_WHEELER
-    const needFour = vehicleMode === VEHICLE_MODE.BOTH || vehicleMode === VEHICLE_MODE.FOUR_WHEELER
     const ev = parseFloat(evRate)
 
-    if (needTwo) {
-      if (!(parseInt(twoTotal, 10) > 0)) return setError('Two-wheeler slots must be greater than 0')
-      if (!(parseFloat(twoPrice) > 0)) return setError('Two-wheeler rate must be greater than 0')
-    }
-    if (needFour) {
-      if (!(parseInt(fourTotal, 10) > 0)) return setError('Four-wheeler slots must be greater than 0')
-      if (!(parseFloat(fourPrice) > 0)) return setError('Four-wheeler rate must be greater than 0')
-    }
+    if (needTwo && !(parseFloat(twoPrice) > 0)) return setError('Two-wheeler rate must be greater than 0')
+    if (needFour && !(parseFloat(fourPrice) > 0)) return setError('Four-wheeler rate must be greater than 0')
     if (isEv && !(ev > 0)) return setError('EV charging rate must be greater than 0')
-    if (availability.choice === 'custom' && !isCustomRangeValid(availability)) {
-      return setError('To time must be different from From time')
-    }
 
     const { vehicles, totalSlots, price } = buildVehiclesPayload({
-      mode: vehicleMode,
-      twoWheeler: { total: twoTotal, pricePerHour: twoPrice },
-      fourWheeler: { total: fourTotal, pricePerHour: fourPrice },
+      mode,
+      twoWheeler: { total: initialDraft.twoTotal, pricePerHour: twoPrice },
+      fourWheeler: { total: initialDraft.fourTotal, pricePerHour: fourPrice },
     })
 
     const result = await updateParkingSlotDetails(slot.id, {
@@ -73,7 +48,7 @@ function EditSlotDialog({ slot, open, onClose }) {
       price,
       totalSlots,
       vehicles,
-      availability: buildAvailability(availability),
+      availability: slot.availability,
       ...(isEv ? { evHourlyRate: ev } : {}),
     })
     if (result.success) onClose()
@@ -91,9 +66,9 @@ function EditSlotDialog({ slot, open, onClose }) {
       >
         <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
-            <h3 className="text-lg font-bold text-slate-900">Edit space</h3>
+            <h3 className="text-lg font-bold text-slate-900">Edit price</h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Changes apply to new bookings. Running sessions keep their booked time.
+              Changes apply to new bookings. Running sessions keep their booked rate.
             </p>
           </div>
           <button
@@ -110,22 +85,18 @@ function EditSlotDialog({ slot, open, onClose }) {
 
         <form onSubmit={save} className="space-y-4">
           <VehicleSlotsFields
-            mode={vehicleMode}
-            onModeChange={(nextMode) => {
-              setVehicleMode(nextMode)
-              setError(null)
-            }}
-            twoTotal={twoTotal}
+            mode={mode}
+            onModeChange={() => {}}
+            twoTotal={initialDraft.twoTotal}
             twoPrice={twoPrice}
-            onTwoTotalChange={setTwoTotal}
+            onTwoTotalChange={() => {}}
             onTwoPriceChange={setTwoPrice}
-            fourTotal={fourTotal}
+            fourTotal={initialDraft.fourTotal}
             fourPrice={fourPrice}
-            onFourTotalChange={setFourTotal}
+            onFourTotalChange={() => {}}
             onFourPriceChange={setFourPrice}
             idPrefix={`edit-${slot.id}`}
-            twoMax={createdMaxTwo}
-            fourMax={createdMaxFour}
+            priceOnly
           />
 
           {isEv && (
@@ -144,13 +115,6 @@ function EditSlotDialog({ slot, open, onClose }) {
               />
             </div>
           )}
-
-          <div>
-            <p className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
-              Availability hours
-            </p>
-            <AvailabilityPicker value={availability} onChange={setAvailability} />
-          </div>
 
           {error && (
             <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
