@@ -55,7 +55,7 @@ The following integrations are planned for the platform and are not yet implemen
 
 ### 📊 Dashboard
 
-<img width="1897" height="857" alt="ezpark-dashboard" src="https://github.com/user-attachments/assets/75399934-ed05-4537-8c2e-360fdbcb1818" />
+<img width="1897" height="787" alt="ezpark-dashboard" src="https://github.com/user-attachments/assets/27699565-c106-4502-87ff-bf0445434a22" />
 
 ---
 
