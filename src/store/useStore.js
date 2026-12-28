@@ -1449,6 +1449,15 @@ const useStore = create((set, get) => ({
       evCharging,
       ...(vehicles ? { vehicles } : {}),
       totalSlots: resolvedTotal,
+      maxTotalSlots: resolvedTotal,
+      ...(vehicles
+        ? {
+            maxVehicleTotals: {
+              two_wheeler: Number(vehicles.two_wheeler?.total) || 0,
+              four_wheeler: Number(vehicles.four_wheeler?.total) || 0,
+            },
+          }
+        : {}),
       availableSlots: resolvedAvailable,
       availability: availability || { type: '24/7', label: '24/7' },
       coordinates: coordinates || null,
@@ -1564,6 +1573,33 @@ const useStore = create((set, get) => ({
       const newTwoTotal = twoReq ? Math.max(0, parseInt(twoReq.total, 10) || 0) : 0
       const newFourTotal = fourReq ? Math.max(0, parseInt(fourReq.total, 10) || 0) : 0
 
+      // Slot counts can never exceed what was originally created
+      const maxTotal = slot.maxTotalSlots ?? getSlotTotalCapacity(slot)
+      if (newTwoTotal + newFourTotal > maxTotal) {
+        return {
+          success: false,
+          error: 'ABOVE_CREATED_MAX',
+          message: `Total slots cannot exceed the ${maxTotal} slot${maxTotal === 1 ? '' : 's'} this space was created with.`,
+        }
+      }
+      const maxVehicleTotals = slot.maxVehicleTotals ?? null
+      if (maxVehicleTotals) {
+        if (newTwoTotal > (maxVehicleTotals.two_wheeler ?? 0)) {
+          return {
+            success: false,
+            error: 'ABOVE_CREATED_MAX',
+            message: `Two-wheeler slots cannot exceed the ${maxVehicleTotals.two_wheeler} created for this space.`,
+          }
+        }
+        if (newFourTotal > (maxVehicleTotals.four_wheeler ?? 0)) {
+          return {
+            success: false,
+            error: 'ABOVE_CREATED_MAX',
+            message: `Four-wheeler slots cannot exceed the ${maxVehicleTotals.four_wheeler} created for this space.`,
+          }
+        }
+      }
+
       let occ2W = 0
       let occ4W = 0
       let untypedOcc = 0
@@ -1631,6 +1667,10 @@ const useStore = create((set, get) => ({
       fields.price = nextPrices.length > 0 ? Math.min(...nextPrices) : (price ?? slot.price)
     } else {
       const occupied = slot.totalSlots - slot.availableSlots
+      const maxTotal = slot.maxTotalSlots ?? slot.totalSlots
+      if (totalSlots > maxTotal) {
+        return { success: false, error: 'ABOVE_CREATED_MAX', message: `Total slots cannot exceed the ${maxTotal} slot${maxTotal === 1 ? '' : 's'} this space was created with.` }
+      }
       if (totalSlots < occupied) {
         return { success: false, error: 'BELOW_OCCUPIED', message: `${occupied} slot${occupied === 1 ? ' is' : 's are'} booked right now. Total slots cannot go below that.` }
       }

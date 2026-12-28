@@ -10,9 +10,15 @@ function VehicleTypeRow({
   totalError,
   priceError,
   idPrefix,
+  maxTotal = null,
 }) {
   const meta = VEHICLE_TYPE_META[vehicleType]
   const isTwo = vehicleType === VEHICLE_TYPES.TWO_WHEELER
+  const totalNum = parseInt(total, 10) || 0
+  const step = (delta) => {
+    const next = Math.min(maxTotal ?? Infinity, Math.max(1, totalNum + delta))
+    onTotalChange(String(next))
+  }
 
   return (
     <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
@@ -36,17 +42,53 @@ function VehicleTypeRow({
           >
             Slots <span className="text-red-500">*</span>
           </label>
-          <input
-            id={`${idPrefix}-${vehicleType}-slots`}
-            type="number"
-            min="1"
-            value={total}
-            onChange={(e) => onTotalChange(e.target.value)}
-            placeholder={isTwo ? 'e.g. 3' : 'e.g. 2'}
-            className={`w-full rounded-xl border bg-white px-3 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-              totalError ? 'border-red-300 ring-1 ring-red-200' : 'border-slate-300'
-            }`}
-          />
+          {maxTotal != null ? (
+            <div className={`flex items-center rounded-xl border bg-white overflow-hidden ${totalError ? 'border-red-300 ring-1 ring-red-200' : 'border-slate-300'}`}>
+              <button
+                type="button"
+                aria-label="Decrease slots"
+                disabled={totalNum <= 1}
+                onClick={() => step(-1)}
+                className="px-3 py-2.5 text-blue-600 hover:bg-blue-50 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M20 12H4" />
+                </svg>
+              </button>
+              <input
+                id={`${idPrefix}-${vehicleType}-slots`}
+                type="number"
+                min="1"
+                max={maxTotal}
+                value={total}
+                onChange={(e) => onTotalChange(e.target.value)}
+                className="w-full min-w-0 flex-1 border-0 text-center text-sm font-semibold text-slate-800 focus:outline-none focus:ring-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              />
+              <button
+                type="button"
+                aria-label="Increase slots"
+                disabled={totalNum >= maxTotal}
+                onClick={() => step(1)}
+                className="px-3 py-2.5 text-blue-600 hover:bg-blue-50 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+              </button>
+            </div>
+          ) : (
+            <input
+              id={`${idPrefix}-${vehicleType}-slots`}
+              type="number"
+              min="1"
+              value={total}
+              onChange={(e) => onTotalChange(e.target.value)}
+              placeholder={isTwo ? 'e.g. 3' : 'e.g. 2'}
+              className={`w-full rounded-xl border bg-white px-3 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                totalError ? 'border-red-300 ring-1 ring-red-200' : 'border-slate-300'
+              }`}
+            />
+          )}
           {totalError && <p className="mt-1 text-xs text-red-600 font-medium">{totalError}</p>}
         </div>
 
@@ -93,6 +135,8 @@ function VehicleSlotsFields({
   onFourPriceChange,
   errors = {},
   idPrefix = 'vf',
+  twoMax = null,
+  fourMax = null,
 }) {
   const showTwo = mode === VEHICLE_MODE.BOTH || mode === VEHICLE_MODE.TWO_WHEELER
   const showFour = mode === VEHICLE_MODE.BOTH || mode === VEHICLE_MODE.FOUR_WHEELER
@@ -135,6 +179,7 @@ function VehicleSlotsFields({
           totalError={errors.twoTotal}
           priceError={errors.twoPrice}
           idPrefix={idPrefix}
+          maxTotal={twoMax}
         />
       )}
 
@@ -148,6 +193,7 @@ function VehicleSlotsFields({
           totalError={errors.fourTotal}
           priceError={errors.fourPrice}
           idPrefix={idPrefix}
+          maxTotal={fourMax}
         />
       )}
     </div>

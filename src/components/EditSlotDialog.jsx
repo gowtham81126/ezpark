@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useStore } from '../store/useStore'
 import { isEvChargingSlot } from '../utils/parkingCategories'
 import VehicleSlotsFields from './VehicleSlotsFields'
-import { VEHICLE_MODE, buildVehiclesPayload, draftVehiclesFromSlot } from '../utils/vehicleTypes'
+import { VEHICLE_MODE, buildVehiclesPayload, draftVehiclesFromSlot, hasVehicleSplit, getSlotTotalCapacity } from '../utils/vehicleTypes'
 import AvailabilityPicker, {
   buildAvailability,
   draftFromAvailability,
@@ -13,6 +13,11 @@ import AvailabilityPicker, {
 function EditSlotDialog({ slot, open, onClose }) {
   const updateParkingSlotDetails = useStore((s) => s.updateParkingSlotDetails)
   const isEv = isEvChargingSlot(slot)
+  const createdMaxTotal = slot.maxTotalSlots ?? getSlotTotalCapacity(slot)
+  const createdMaxTwo = slot.maxVehicleTotals?.two_wheeler
+    ?? (hasVehicleSplit(slot) ? slot.vehicles.two_wheeler?.total ?? 0 : createdMaxTotal)
+  const createdMaxFour = slot.maxVehicleTotals?.four_wheeler
+    ?? (hasVehicleSplit(slot) ? slot.vehicles.four_wheeler?.total ?? 0 : createdMaxTotal)
   const initialDraft = draftVehiclesFromSlot(slot)
   const [vehicleMode, setVehicleMode] = useState(initialDraft.mode)
   const [twoTotal, setTwoTotal] = useState(initialDraft.twoTotal)
@@ -119,6 +124,8 @@ function EditSlotDialog({ slot, open, onClose }) {
             onFourTotalChange={setFourTotal}
             onFourPriceChange={setFourPrice}
             idPrefix={`edit-${slot.id}`}
+            twoMax={createdMaxTwo}
+            fourMax={createdMaxFour}
           />
 
           {isEv && (
