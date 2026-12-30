@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore'
-import { userDatabase, SAMPLE_PROFILES } from '../utils/userDatabase'
+import { userDatabase, SAMPLE_PROFILES, SAMPLE_PARKING_SLOTS } from '../utils/userDatabase'
+import { PARKING_CATEGORIES } from '../utils/parkingCategories'
 
 function LoginPage() {
   const [phoneNumber, setPhoneNumber] = useState('')
@@ -66,20 +67,38 @@ function LoginPage() {
               Demo profiles — tap to autofill
             </p>
             <div className="grid grid-cols-2 gap-3">
-              {SAMPLE_PROFILES.map((profile, index) => (
-                <button
-                  key={profile.phoneNumber}
-                  type="button"
-                  onClick={() => {
-                    setPhoneNumber(profile.phoneNumber)
-                    setPassword(profile.password)
-                    setError('')
-                  }}
-                  className="px-3 py-2.5 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50 transition-all"
-                >
-                  {profile.label} · {profile.user.role === 'owner' ? 'Owner' : 'Driver'}
-                </button>
-              ))}
+              {SAMPLE_PROFILES.map((profile) => {
+                const isOwner = profile.user.role === 'owner'
+                const isEvOwner = isOwner && SAMPLE_PARKING_SLOTS.some(
+                  (s) => s.ownerPhone === profile.phoneNumber && s.slot.parkingCategory === PARKING_CATEGORIES.EV_CHARGING
+                )
+                const roleLabel = !isOwner ? 'Driver' : isEvOwner ? 'EV Owner' : 'Reg Owner'
+                const roleClass = !isOwner
+                  ? 'text-gray-500'
+                  : isEvOwner
+                    ? 'text-emerald-600'
+                    : 'text-blue-600'
+                return (
+                  <button
+                    key={profile.phoneNumber}
+                    type="button"
+                    onClick={() => {
+                      setPhoneNumber(profile.phoneNumber)
+                      setPassword(profile.password)
+                      setError('')
+                    }}
+                    className={`px-3 py-2.5 border rounded-lg text-sm font-medium transition-all ${
+                      isEvOwner
+                        ? 'border-emerald-200 text-gray-700 hover:border-emerald-400 hover:text-emerald-600 hover:bg-emerald-50'
+                        : isOwner
+                          ? 'border-blue-200 text-gray-700 hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50'
+                          : 'border-gray-200 text-gray-700 hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50'
+                    }`}
+                  >
+                    {profile.label} · <span className={roleClass}>{roleLabel}</span>
+                  </button>
+                )
+              })}
             </div>
           </div>
 

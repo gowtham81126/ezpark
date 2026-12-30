@@ -78,7 +78,7 @@ export const SAMPLE_PROFILES = [
   }
 ]
 
-const SAMPLE_PARKING_SLOTS = [
+export const SAMPLE_PARKING_SLOTS = [
   {
     id: 'seed-samuel-chennai-t-nagar',
     ownerPhone: '9876500002',

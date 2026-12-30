@@ -10,8 +10,8 @@ function LandingPage() {
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
         </svg>
       ),
-      title: 'Live Map Discovery',
-      description: 'Browse real peer-listed parking slots near you on an interactive map — updated in real time.',
+      title: 'Parking Spots Near You',
+      description: 'Browse verified peer-listed parking slots around you — sorted by distance from your current location, closest first.',
     },
     {
       icon: (
@@ -114,7 +114,7 @@ function LandingPage() {
     {
       number: '02',
       title: 'Find or list a spot',
-      description: 'Drivers browse the map; owners publish their space with a few taps.',
+      description: 'Drivers browse nearby slots sorted by distance; owners publish their space with a few taps.',
       icon: (
         <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
@@ -141,7 +141,7 @@ function LandingPage() {
     },
     {
       label: 'User-verified identities',
-      detail: 'Every driver and owner on EzPark registers with a verified phone number, Aadhaar number, vehicle number, and RC book. There are no anonymous users — every person and every vehicle on the platform is accountable, traceable, and real.',
+      detail: 'Every driver and owner on EzPark registers with a verified phone number, aadhaar and vehicle details — vehicle type and registration number. There are no anonymous users — every person and every vehicle on the platform is accountable, traceable, and real.',
     },
     {
       label: 'Time-locked slot access',
