@@ -38,6 +38,7 @@ function SessionBlock({ booking, slot, index, total, now }) {
   const extendBooking = useStore((s) => s.extendBooking)
   const calculatePaymentBreakdown = useStore((s) => s.calculatePaymentBreakdown)
   const [extendError, setExtendError] = useState(null)
+  const [pendingExtend, setPendingExtend] = useState(null)
 
   const start = new Date(booking.startTime ?? now).getTime()
   const plannedEnd = booking.plannedEndTime ? new Date(booking.plannedEndTime).getTime() : null
@@ -55,7 +56,14 @@ function SessionBlock({ booking, slot, index, total, now }) {
     if (!result.success) setExtendError(result.message ?? 'Could not extend this session.')
   }
 
+  const confirmExtend = async () => {
+    const minutes = pendingExtend
+    setPendingExtend(null)
+    if (minutes) await handleExtend(minutes)
+  }
+
   return (
+    <>
     <div className={index > 0 ? 'border-t border-slate-200 pt-5 mt-5 space-y-4' : 'space-y-4'}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={`text-xs font-medium ${isOverstaying ? 'text-red-600' : 'text-emerald-700'}`}>
@@ -139,7 +147,7 @@ function SessionBlock({ booking, slot, index, total, now }) {
               <button
                 key={m}
                 type="button"
-                onClick={() => handleExtend(m)}
+                onClick={() => setPendingExtend(m)}
                 className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:border-blue-400 transition-colors"
               >
                 + {formatDuration(m)}
@@ -180,6 +188,19 @@ function SessionBlock({ booking, slot, index, total, now }) {
         )}
       </div>
     </div>
+
+    <CancelConfirmationModal
+      isOpen={pendingExtend !== null}
+      onConfirm={confirmExtend}
+      onClose={() => setPendingExtend(null)}
+      userType="driver"
+      tone="default"
+      title="Extend booking?"
+      message={`Add ${formatDuration(pendingExtend ?? 0)} to your current session? Extra time is billed at the slot's hourly rate.`}
+      confirmLabel="Yes, Extend"
+      cancelLabel="No, Keep Time"
+    />
+    </>
   )
 }
 

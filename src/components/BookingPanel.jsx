@@ -17,12 +17,6 @@ import {
   getVehicleConfig,
 } from '../utils/vehicleTypes'
 
-const PAYMENT_OPTIONS = [
-  { value: 'upi', label: 'UPI', hint: 'Charged at exit' },
-  { value: 'card', label: 'Card', hint: 'Charged at exit' },
-  { value: 'cash', label: 'Pay at exit', hint: 'Pay the owner' },
-]
-
 const PROCESSING_STEPS = [
   'Verifying vehicle number',
   'Checking slot availability',
@@ -43,7 +37,6 @@ function BookingPanel({ slot, onConfirm, onCancel }) {
   const [customDuration, setCustomDuration] = useState({ days: 0, hours: 0, minutes: 15 })
   const [isCustom, setIsCustom] = useState(false)
   const [vehicle, setVehicle] = useState('')
-  const [paymentMethod, setPaymentMethod] = useState('upi')
   const [ownerName, setOwnerName] = useState(null)
   const [showPhotos, setShowPhotos] = useState(false)
   const [processing, setProcessing] = useState(false)
@@ -138,7 +131,6 @@ function BookingPanel({ slot, onConfirm, onCancel }) {
     setTimeout(() => {
       onConfirm(totalDurationMinutes, slotCount, {
         vehicleNumber: normalizeVehicle(vehicle) || null,
-        paymentMethod,
         vehicleType,
       })
     }, PROCESSING_STEPS.length * 650 + 300)
@@ -500,36 +492,6 @@ function BookingPanel({ slot, onConfirm, onCancel }) {
                 </div>
               )}
               <p className="text-xs text-slate-500">Shown to the owner so they can recognise your vehicle.</p>
-            </div>
-
-            {/* Payment Method */}
-            <div>
-              <p className="text-sm font-semibold text-slate-800 mb-2">Payment method</p>
-              <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Payment method">
-                {PAYMENT_OPTIONS.map((o) => {
-                  const selected = paymentMethod === o.value
-                  return (
-                    <button
-                      key={o.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => setPaymentMethod(o.value)}
-                      className={`flex flex-col items-center gap-1 rounded-xl border-2 px-2 py-2.5 text-center transition-all ${
-                        selected ? 'border-blue-600 bg-blue-50' : 'border-slate-200 hover:border-slate-300'
-                      }`}
-                    >
-                      <span className={`text-sm font-semibold ${selected ? 'text-blue-700' : 'text-slate-900'}`}>
-                        {o.label}
-                      </span>
-                      <span className="text-[11px] text-slate-500">{o.hint}</span>
-                    </button>
-                  )
-                })}
-              </div>
-              <p className="mt-1.5 text-xs text-slate-500">
-                Demo only. No real payment is taken; you are billed for the time actually used.
-              </p>
             </div>
 
             {/* Price Estimate */}
